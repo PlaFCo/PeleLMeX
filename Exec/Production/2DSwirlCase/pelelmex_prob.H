@@ -50,6 +50,8 @@ struct MyProbParm : public ProbParmDefault
   amrex::Real total_power = 0.0;
   amrex::Real z_center_waveguide = 0.14;
   int flag_power_shape = 1;
+  amrex::Real power_r_max = 0.008;
+  amrex::Real power_z_half_width = 0.025;
 
   #ifdef PELE_USE_MWSOLVER
 
@@ -59,6 +61,7 @@ struct MyProbParm : public ProbParmDefault
   bool flag_solve_EM = false;
   bool flag_optimize_reflector = false;
   bool normalize_power = true;
+  bool flag_center_power = false;
   amrex::GpuArray<char, 64> plot_harps_file = {"plt_harps"};
 
   #endif
@@ -182,7 +185,7 @@ struct MyProblemSpecificFunctions : public DefaultProblemSpecificFunctions
       amrex::Real density = rho_cgs*1.0e3;
       
       //aux_ext[naux] = density * r * utheta;
-      aux_ext[naux] = (20*r/0.01)*r*density;
+      aux_ext[naux] = 0*r*density;
     } else if (idir == 0 && sgn == -1){
       aux_ext[naux] = 0.0;
 

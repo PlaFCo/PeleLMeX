@@ -12,9 +12,9 @@ data_dir = "../../Exec/Production/2DSwirlCase"
 cases_harps = {
     300: {"cfd": "plt_N2_10slm_300W_", "start_step": 56000, "n_steps": 17},
     450: {"cfd": "plt_N2_10slm_450W_", "start_step": 60000, "n_steps": 17},
-    600: {"cfd": "plt_N2_10slm_600W_", "start_step": 66500, "n_steps": 20},
+    600:  {"cfd": "outdir/plt_N2_10slm_600W_center_", "start_step": 106500, "n_steps": 22},
     800: {"cfd": "plt_N2_10slm_800W_", "start_step": 70000, "n_steps": 20},
-    1000: {"cfd": "plt_N2_10slm_1000W_", "start_step": 76000, "n_steps": 23},
+    1000: {"cfd": "outdir/plt_N2_10slm_1000W_center_", "start_step": 32000, "n_steps": 10},
     1250: {"cfd": "plt_N2_10slm_1250W_", "start_step": 80000, "n_steps": 23},
     1500: {"cfd": "plt_N2_10slm_1500W_", "start_step": 73500, "n_steps": 20}
 }
@@ -22,7 +22,7 @@ cases_harps = {
 cases_static = {
     300: {"cfd": "plt_N2_10slm_300W_static_", "start_step": 62000, "n_steps": 17},
     450: {"cfd": "plt_N2_10slm_450W_static_", "start_step": 74500, "n_steps": 20},
-    600: {"cfd": "plt_N2_10slm_600W_static_", "start_step": 85000, "n_steps": 22},
+    600: {"cfd": "outdir/plt_N2_10slm_600W_", "start_step": 91000, "n_steps": 22},
     800: {"cfd": "plt_N2_10slm_800W_static_", "start_step": 106500, "n_steps": 24},
     1000: {"cfd": "plt_N2_10slm_1000W_static_", "start_step": 106500, "n_steps": 23},
     1250: {"cfd": "plt_N2_10slm_1250W_static_", "start_step": 106500, "n_steps": 24},
@@ -97,6 +97,16 @@ pw_harps, T_harps, P_harps, rp_harps, rThalf_harps = extract_metrics(cases_harps
 pw_stat, T_stat, P_stat, rp_stat, rThalf_stat = extract_metrics(cases_static)
 pw_cyl, T_cyl, P_cyl, rp_cyl, rThalf_cyl = extract_metrics(cases_cylinder)
 
+P_stat.append(29.37)
+T_stat.append(5871)
+rp_stat.append(0.685)
+rThalf_stat.append(1.056)
+pw_stat.append(1000)
+
+print(pw_harps, P_harps, T_harps, rp_harps, rThalf_harps)
+print(pw_stat, P_stat, T_stat, rp_stat, rThalf_stat)
+print(pw_cyl,P_cyl, T_cyl, rp_cyl, rThalf_cyl)
+
 fig, (ax1, ax3) = plt.subplots(1, 2, figsize=(11, 4.5), dpi=300)
 c_blue, c_red = "#0055A5", "#C8102E"
 
@@ -151,9 +161,9 @@ ax3.set_ylim(0, 1.15)
 ax4.set_ylim(0, 1.15)
 
 legend_handles = [
-    Line2D([0], [0], color="black", linestyle="-", linewidth=3, label="EM solver"),
-    Line2D([0], [0], color="black", linestyle="--", linewidth=3, label="Parabolic"),
-    Line2D([0], [0], color="black", linestyle=":", linewidth=3, label="Cylinder")
+    Line2D([0], [0], color="black", linestyle="-", linewidth=3, label="Plasma Center"),
+    Line2D([0], [0], color="black", linestyle="--", linewidth=3, label="Default HARPS"),
+    #Line2D([0], [0], color="black", linestyle=":", linewidth=3, label="Cylinder")
 ]
 
 fig.legend(

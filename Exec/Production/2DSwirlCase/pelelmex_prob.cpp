@@ -44,11 +44,14 @@ PeleLM::readProbParm()
   pp.query("total_power", PeleLM::prob_parm->total_power);
   pp.query("z_center_waveguide", PeleLM::prob_parm->z_center_waveguide);
   pp.query("flag_power_shape", PeleLM::prob_parm->flag_power_shape);
+  pp.query("power_r_max", PeleLM::prob_parm->power_r_max);
+  pp.query("power_z_half_width", PeleLM::prob_parm->power_z_half_width);
 
   #ifdef PELE_USE_MWSOLVER
 
   pp.query("EM_t_start", PeleLM::prob_parm->EM_t_start);
   pp.query("flag_solve_EM", PeleLM::prob_parm->flag_solve_EM);
+  pp.query("flag_center_power", PeleLM::prob_parm->flag_center_power);
   pp.query("flag_optimize_reflector", PeleLM::prob_parm->flag_optimize_reflector);
   pp.query("plot_harps_int", PeleLM::prob_parm->plot_harps_int);
   pp.query("harps_verbose", PeleLM::prob_parm->harps_verbose);
@@ -110,8 +113,8 @@ void ProblemSpecificFunctions::modify_ext_sources(
   amrex::Real total_power = prob_parm_d->total_power;
 
   amrex::Real z_center     = prob_parm_d->z_center_waveguide; 
-  amrex::Real z_half_width = 0.025; 
-  amrex::Real r_max        = 0.008;  // 0.8 cm
+  amrex::Real z_half_width = prob_parm_d->power_z_half_width; // 2.5 cm
+  amrex::Real r_max        = prob_parm_d->power_r_max;  // 0.8 cm
 
   amrex::Real power_time   = 0.2; 
 
@@ -190,6 +193,10 @@ void ProblemSpecificFunctions::modify_ext_sources(
     static double y_reflector = 1e6;
     const bool optimize_reflector_enabled = (prob_parm_d->flag_optimize_reflector == 1);
     const bool should_optimize_reflector  = optimize_reflector_enabled && (step_counter % 500 == 10) && (sdcIter == 0);
+
+    static double center_y_cond = 0;
+    static double center_y_pabs = 0;
+    static double y_c_used = y_c;
 
     double z_0 = z_center - (L_z/2 - 0.01);
 
@@ -430,6 +437,16 @@ void ProblemSpecificFunctions::modify_ext_sources(
     Nz = z.size();
     
     E_field_new_a = E_field_new_mf->arrays();
+    
+    if(prob_parm_d->flag_center_power){
+      center_y_pabs = calculate_y_center(plasma_pabs, y_ptr, z_ptr, Ny, Nz, y_c, R_in) - y_c;
+      center_y_cond = 0.47064*center_y_pabs;
+      y_c_used = y_c + center_y_cond;
+
+      if(prob_parm_d->harps_verbose > 0){
+        amrex::Print() << "Center y (Pabs, Cond): " << center_y_pabs << ", " << center_y_cond << std::endl;
+      }
+    }
 
     amrex::ParallelFor(*ext_src, [=] AMREX_GPU_DEVICE (int box_no, int i, int j, int k) noexcept {
       amrex::Real r = prob_lo[0] + (static_cast<amrex::Real>(i) + 0.5)*dx[0];
@@ -439,8 +456,8 @@ void ProblemSpecificFunctions::modify_ext_sources(
       bool inside_z = (z > z_0 && z < z_0 + L_z);
 
       if (inside_r && inside_z) {
-        double y_left  = y_c - r;
-        double y_right = y_c + r;
+        double y_left  = y_c_used - r;
+        double y_right = y_c_used + r;
         double z_target = z - z_0;
 
         auto sample_2d = [=] AMREX_GPU_DEVICE (double y_t, double z_t, const double* ptr) {
@@ -471,7 +488,7 @@ void ProblemSpecificFunctions::modify_ext_sources(
         if(harps_counter > 10){
           ext_src_rhoh_a[box_no](i, j, k, RHOH) = 0.5*(pabs_left + pabs_right);
         }
-        E_field_raw_a[box_no](i, j, k)        = 0.5*(field_left + field_right);
+        E_field_raw_a[box_no](i, j, k) = 0.5*(field_left + field_right);
       } else {
         ext_src_rhoh_a[box_no](i, j, k, RHOH) = 0.0; 
       }

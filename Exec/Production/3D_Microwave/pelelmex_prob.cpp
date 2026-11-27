@@ -264,28 +264,26 @@ void ProblemSpecificFunctions::modify_ext_sources(
   #endif
   
   if (do_harps == 0 || harps_counter <= stabilizing_runs) {
-    if (power_shape == 1) { // Parabolic Profile
-      // Exact discrete normalization for
-      // max(1-x^2/rx^2,0) * max(1-y^2/ry^2,0) * max(1-z^2/rz^2,0)
-
-      amrex::Real Sx = 0.0;
-      amrex::Real Sy = 0.0;
+    if (power_shape == 1) { // Parabolic radial profile: max(1 - (x^2/rx^2 + y^2/ry^2), 0) * max(1 - z^2/rz^2, 0)
+      amrex::Real Sxy = 0.0;
       amrex::Real Sz = 0.0;
 
-      for (int i = ilo; i <= ihi; ++i) {
-        const amrex::Real x = (static_cast<amrex::Real>(i) - ic[0]) * dx[0];
-        Sx += amrex::max(1.0- (x * x) / (radiusx * radiusx), 0.0);
-      }
       for (int j = jlo; j <= jhi; ++j) {
         const amrex::Real y = (static_cast<amrex::Real>(j) - ic[1]) * dx[1];
-        Sy += amrex::max(1.0- (y * y) / (radiusy * radiusy), 0.0);
+        const amrex::Real y2 = (y * y) / (radiusy * radiusy);
+        if (y2 >= 1.0) continue;
+        for (int i = ilo; i <= ihi; ++i) {
+          const amrex::Real x = (static_cast<amrex::Real>(i) - ic[0]) * dx[0];
+          const amrex::Real r2 = (x * x) / (radiusx * radiusx) + y2;
+          Sxy += amrex::max(1.0 - r2, 0.0);
+        }
       }
       for (int k = klo; k <= khi; ++k) {
         const amrex::Real z = (static_cast<amrex::Real>(k) - ic[2]) * dx[2];
-        Sz += amrex::max(1.0- (z * z) / (radiusz * radiusz), 0.0);
+        Sz += amrex::max(1.0 - (z * z) / (radiusz * radiusz), 0.0);
       }
 
-      const amrex::Real volume = dx[0] * dx[1] * dx[2] * Sx * Sy * Sz;
+      const amrex::Real volume = dx[0] * dx[1] * dx[2] * Sxy * Sz;
 
       amrex::ParallelFor(
         *ext_src,
@@ -295,17 +293,10 @@ void ProblemSpecificFunctions::modify_ext_sources(
           const amrex::Real y = (static_cast<amrex::Real>(j) - ic[1]) * dx[1];
           const amrex::Real z = (static_cast<amrex::Real>(k) - ic[2]) * dx[2];
 
-          const amrex::Real fx =
-            amrex::max(1.0- (x * x) / (radiusx * radiusx), 0.0);
-          const amrex::Real fy =
-            amrex::max(1.0- (y * y) / (radiusy * radiusy), 0.0);
-          const amrex::Real fz =
-            amrex::max(1.0- (z * z) / (radiusz * radiusz), 0.0);
+          const amrex::Real fr = amrex::max(1.0 - (x * x) / (radiusx * radiusx) - (y * y) / (radiusy * radiusy), 0.0);
+          const amrex::Real fz = amrex::max(1.0 - (z * z) / (radiusz * radiusz), 0.0);
 
-          const amrex::Real src =
-            (volume > 0.0) ? (total_power / volume) * fx * fy * fz : 0.0;
-
-          ext_src_rhoh_a[box_no](i, j, k, RHOH) = src;
+          ext_src_rhoh_a[box_no](i, j, k, RHOH) = (volume > 0.0) ? (total_power / volume) * fr * fz : 0.0;
         });
     }
     else if (power_shape == 2) { // Constant in z, parabolic in x and y

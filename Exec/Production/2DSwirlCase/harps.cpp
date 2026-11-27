@@ -571,7 +571,7 @@ void interpolate_rz_to_yz(const std::vector<double>& y,const std::vector<double>
     plasma_mu_im.clear();
 
     for (size_t m = 0; m < y.size(); ++m) {
-        double r_target = std::abs(y[m] - y_c);
+        double r_target = std::abs(y[m] - y_c);  // Adjust for the center of the plasma in the y-direction
 
         if (r_target > R_in) continue;
 
@@ -675,4 +675,42 @@ double optimizeReflectorPosition(const std::string& config_file_path, const std:
         if (harps_verbose > 0 && rank == 0) std::cout << "Optimal reflector position: " << d << " with absorbed power: " << fd << std::endl;
         return d;
     }
+}
+
+
+static inline double cell_width(const double* x, int i, int N) {
+    if (N < 2)      return 1.0;
+    if (i == 0)     return 0.5 * (x[1]   - x[0]);
+    if (i == N - 1) return 0.5 * (x[N-1] - x[N-2]);
+    return 0.5 * (x[i+1] - x[i-1]);
+}
+
+double calculate_y_center(const std::vector<double>& pabs, const double* y_ptr, const double* z_ptr,
+                          int Ny, int Nz, double y_c, double r_max)
+{
+    if (Ny < 1 || Nz < 1 || pabs.size() < static_cast<size_t>(Ny) * Nz)
+        return y_c;
+
+    const double y_lo = y_c - r_max;
+    const double y_hi = y_c + r_max;
+
+    double weighted_y  = 0.0;
+    double total_power = 0.0;
+
+    for (int m = 0; m < Ny; ++m) {
+        const double y = y_ptr[m];
+        if (y < y_lo || y > y_hi) continue;
+
+        const double dy = cell_width(y_ptr, m, Ny);
+        const double wy = std::abs(y - y_c);
+
+        for (int n = 0; n < Nz; ++n) {
+            const double dz = cell_width(z_ptr, n, Nz);
+            const double dP = pabs[m * Nz + n] * wy * dy * dz;
+
+            weighted_y  += y * dP;   // signed y, so the sign of the offset is kept
+            total_power += dP;
+        }
+    }
+    return (total_power > 0.0) ? weighted_y / total_power : y_c;
 }

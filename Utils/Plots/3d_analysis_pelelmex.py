@@ -5,9 +5,9 @@ import numpy as np
 import yt
 
 base_dir = "../../Exec/Production/3D_Microwave/outdir"
-slice_axes = ["x","y", "z"]         # ["x","y", "z"]
+slice_axes = ["x", "y", "z"]         # ["x", "y", "z"]
 
-z_slice_center = 0.281
+z_slice_center = 0.357
 use_all_plt = False
 
 cfd_plots_config = {
@@ -98,17 +98,17 @@ def generate_averaged_slice_plots(plt_folders, config, axes, prefix="3d_slice_av
 
 if __name__ == "__main__":
     if use_all_plt:
-        plt_folders = get_all_plt_dirs(base_dir, "plt_N2_*")
+        plt_folders = get_all_plt_dirs(base_dir, "plt_3D_N2_10slm_*")
         plt_folders_harps = get_all_plt_dirs(base_dir, "plt_harps_N2_*")
     else:
-        base_step, step_size, n_folders = 80500, 500, 1
-        base_step_harps, step_size_harps, n_folders_harps = 500, 500, 1
+        base_step, step_size, n_folders = 45000, 500, 10
+        base_step_harps, step_size_harps, n_folders_harps = 2500, 500, 1
 
         steps = [base_step - i * step_size for i in range(n_folders)]
 
-        plt_folders = [f"{base_dir}/plt_N2_{step}" for step in steps]
+        plt_folders = [f"{base_dir}/plt_3D_N2_10slm_{step}" for step in steps]
         steps_harps = [base_step_harps - i * step_size_harps for i in range(n_folders_harps)]
-        plt_folders_harps = [f"{base_dir}/plt_harps_N2_00{step}" for step in steps_harps]
+        plt_folders_harps = [f"{base_dir}/plt_harps_N2_nouse{step}" for step in steps_harps]
 
     if plt_folders:
         generate_averaged_slice_plots(plt_folders, cfd_plots_config, axes=slice_axes, prefix="3d_slice_avg")
