@@ -14,6 +14,10 @@ PeleLM::readProbParm()
 {
   amrex::ParmParse pp("prob");
 
+  // SDC iteration count, used by modify_ext_sources
+  amrex::ParmParse ppl("peleLM");
+  ppl.query("sdc_iterMax", PeleLM::prob_parm->nSDCmax);
+
   std::string type;
   pp.query("P_mean", prob_parm->P_mean);
   pp.query("standoff", PeleLM::prob_parm->standoff);
@@ -95,9 +99,9 @@ void ProblemSpecificFunctions::modify_ext_sources(
   std::unique_ptr<amrex::MultiFab>& ext_src,
   const amrex::GeometryData& geomdata,
   const MyProbParm* prob_parm_d,
-  const int sdcIter,
-  const int nSDCmax)
+  const int sdcIter)
 {
+  const int nSDCmax = prob_parm_d->nSDCmax;
   const auto prob_lo = geomdata.ProbLo();
   const amrex::Real* dx = geomdata.CellSize();
   auto ext_src_rhoh_a = ext_src->arrays();

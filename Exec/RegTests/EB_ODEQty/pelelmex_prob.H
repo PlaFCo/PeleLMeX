@@ -222,7 +222,8 @@ struct MyProblemSpecificFunctions : public DefaultProblemSpecificFunctions
     const amrex::MultiFab& /*state_new*/,
     std::unique_ptr<amrex::MultiFab>& ext_src,
     const amrex::GeometryData& /*geomdata*/,
-    const MyProbParm* prob_parm_d)
+    const MyProbParm* prob_parm_d,
+    const int /*sdcIter*/)
   {
     /*
     Notes:

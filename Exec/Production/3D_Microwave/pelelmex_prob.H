@@ -185,6 +185,7 @@ struct MWReactorIF
 
 struct MyProbParm : public ProbParmDefault
 {
+  int nSDCmax = 1; // peleLM.sdc_iterMax, read in readProbParm
   amrex::Real P_mean = 101325.0; 
   amrex::Real T_mean = 300.0;
   amrex::Real T_wall = T_mean;
@@ -747,8 +748,7 @@ static void EBUserDefined(
     std::unique_ptr<amrex::MultiFab>& ext_src,
     const amrex::GeometryData& geomdata,
     const MyProbParm* prob_parm_d,
-    const int sdcIter,
-    const int nSDCmax); 
+    const int sdcIter); 
 };
 
 using ProblemSpecificFunctions = MyProblemSpecificFunctions;

@@ -937,8 +937,7 @@ public:
     const int is_initIter,
     const PeleLM::TimeStamp a_timestamp_old,
     const PeleLM::TimeStamp a_timestamp_new,
-    const int sdcIter = 0,
-    const int nSDCmax = 1);
+    const int sdcIter = 0);
 
   //-----------------------------------------------------------------------------
   // EOS
