@@ -346,6 +346,20 @@ PeleLM::getSwirlCoeffs(
 
   const auto prob_lo = geom[lev].ProbLoArray();
   const auto dx = geom[lev].CellSizeArray();
+
+  // Ghost cells on an ext_dir r boundary (r-low only for an annulus, r-high)
+  // hold face values (rho, mu and ell come from the BC fill): use the face
+  // radius there, so that rho r^2 (-> Dirichlet omega) and mu r^2 (-> face
+  // coefficient) are face values too. On z boundaries the ghost cell already
+  // has the radius of its face.
+  const int domlo0 = geom[lev].Domain().smallEnd(0);
+  const int domhi0 = geom[lev].Domain().bigEnd(0);
+  const amrex::Real r_lo = geom[lev].ProbLo(0);
+  const amrex::Real r_hi = geom[lev].ProbHi(0);
+  const auto bcAngMom = fetchBCRecAuxArray(m_angmom_aux, 1)[0];
+  const bool lo_ext_dir = bcAngMom.lo(0) == amrex::BCType::ext_dir;
+  const bool hi_ext_dir = bcAngMom.hi(0) == amrex::BCType::ext_dir;
+
   auto const& state_ma = ldata_p->state.const_arrays();
   auto const& visc_ma = ldata_p->visc_cc.const_arrays();
   auto const& rhor2_ma = rhor2.arrays();
@@ -353,8 +367,14 @@ PeleLM::getSwirlCoeffs(
   amrex::ParallelFor(
     rhor2, rhor2.nGrowVect(),
     [=] AMREX_GPU_DEVICE(int box_no, int i, int j, int k) noexcept {
-      // Cell-centred radius, valid in ghost cells (r^2 is even across axis)
-      const amrex::Real r = prob_lo[0] + (i + 0.5) * dx[0];
+      // Cell-centred radius elsewhere, including ghost cells (r^2 is even
+      // across the axis)
+      amrex::Real r = prob_lo[0] + (i + 0.5) * dx[0];
+      if (lo_ext_dir && i < domlo0) {
+        r = r_lo;
+      } else if (hi_ext_dir && i > domhi0) {
+        r = r_hi;
+      }
       rhor2_ma[box_no](i, j, k) = state_ma[box_no](i, j, k, DENSITY) * r * r;
       mur2_ma[box_no](i, j, k) = visc_ma[box_no](i, j, k) * r * r;
     });
