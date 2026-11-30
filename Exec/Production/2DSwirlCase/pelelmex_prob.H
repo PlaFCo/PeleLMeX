@@ -23,6 +23,8 @@ struct MyProbParm : public ProbParmDefault
   int nSDCmax = 1; // peleLM.sdc_iterMax, read in readProbParm
 
   amrex::Real uz = 0.0;
+  amrex::Real inlet_utheta = 0.0; // z-low inlet swirl: uniform u_theta [m/s]
+  amrex::Real inlet_omega = 0.0;  // or solid-body rotation [rad/s] (not both)
   amrex::Real inletcenter = 0.01;
   amrex::Real inletdelta = 0.002;
 
@@ -35,6 +37,7 @@ struct MyProbParm : public ProbParmDefault
   amrex::Real quench_center  = 0.192;
   amrex::Real quench_delta  = 0.001;
   bool quench_flag = false;
+  int isothermal_walls = 0; // wall sections of inflows: 0 adiabatic, 1 isothermal
 
   amrex::Real x_O2_main = 0.5;
   amrex::Real x_O2_quench = 0.5;
@@ -42,8 +45,6 @@ struct MyProbParm : public ProbParmDefault
   amrex::Real standoff = 0.0;
   amrex::Real pertmag = 0.0004;
   int meanFlowDir = 1;
-  int bottom_rotation = 0;          // 1: solid-body rotation of the z-low wall
-  amrex::Real bottom_omega = 0.0;   // its angular velocity [rad/s]
 
   amrex::Real sponge_gamma = 1;
   amrex::Real sponge_zstart = 0.27;
@@ -140,6 +141,34 @@ struct MyProblemSpecificFunctions : public DefaultProblemSpecificFunctions
     //aux(i, j, k, aux.nComp()-1) = (30*0.005*(r/0.005)/(1+(r/0.005)*(r/0.005)))*r*state(i,j,k,DENSITY); // decreasing velocity but increasing l_z
   }
 
+  // Inflow zones of the Inflow-type boundaries (z-low, r-high). A section
+  // with no inward normal velocity is a wall. Shared by bcnormal_aux and
+  // zero_visc so both use the same zones.
+  AMREX_GPU_HOST_DEVICE
+  AMREX_FORCE_INLINE
+  static bool zlo_is_inflow(const amrex::Real r, MyProbParm const& pp)
+  {
+    return (r > pp.inletcenter - pp.inletdelta) &&
+           (r < pp.inletcenter + pp.inletdelta) && (pp.uz > 0.0);
+  }
+
+  AMREX_GPU_HOST_DEVICE
+  AMREX_FORCE_INLINE
+  static bool rhi_is_main_inflow(const amrex::Real z, MyProbParm const& pp)
+  {
+    return (std::abs(z - pp.main_center) < 0.5 * pp.main_delta) &&
+           (pp.ur < 0.0);
+  }
+
+  AMREX_GPU_HOST_DEVICE
+  AMREX_FORCE_INLINE
+  static bool rhi_is_quench_inflow(const amrex::Real z, MyProbParm const& pp)
+  {
+    return pp.quench_flag &&
+           (std::abs(z - pp.quench_center) < 0.5 * pp.quench_delta) &&
+           (pp.ur_quench < 0.0);
+  }
+
   AMREX_GPU_DEVICE
   AMREX_FORCE_INLINE
   static void bcnormal_aux(
@@ -157,19 +186,16 @@ struct MyProblemSpecificFunctions : public DefaultProblemSpecificFunctions
     amrex::Real massfrac[NUM_SPECIES] = {0.0};
     int naux = aux_ext.ncomp-1;
 
-    amrex::Real center = 0.0;
-    center = prob_parm.inletcenter;
-    amrex::Real deltac = deltac;
-    deltac = prob_parm.inletdelta; 
 
     if (idir == 1 && sgn == 1) {
+      // Inflow section: swirl given as a uniform u_theta or a solid-body
+      // omega (r varies along this boundary). Wall sections: no-slip,
+      // u_theta = 0 (Dirichlet, like the velocity).
       aux_ext[naux] = 0.0;
       amrex::Real utheta = 0.0;
-      amrex::Real ymin = center-deltac;
-      amrex::Real ymax = center+deltac;
       amrex::Real r = x[0];
-      if (x[0]<ymax && x[0]>ymin){
-        utheta = 0*prob_parm.utheta; //*std::cos(0.5*3.14159*(x[1]-center)/deltac); //prob_parm.utheta;
+      if (zlo_is_inflow(r, prob_parm)) {
+        utheta = prob_parm.inlet_utheta + prob_parm.inlet_omega * r;
       }
       
       amrex::Real temp = 300;
@@ -183,14 +209,11 @@ struct MyProblemSpecificFunctions : public DefaultProblemSpecificFunctions
       eos.PYT2R(P_cgs, massfrac, temp, rho_cgs);
       amrex::Real density = rho_cgs*1.0e3;
       
-      if (prob_parm.bottom_rotation != 0) {
-        utheta += prob_parm.bottom_omega * r; // solid-body rotating floor
-      }
       aux_ext[naux] = density * r * utheta;
     } else if (idir == 0 && sgn == -1){
       aux_ext[naux] = 0.0;
 
-      if (x[1]>prob_parm.main_center - 0.5*prob_parm.main_delta && x[1]<prob_parm.main_center + 0.5*prob_parm.main_delta){ // Main injection
+      if (rhi_is_main_inflow(x[1], prob_parm)){ // Main injection
         amrex::Real utheta = 0.0;
         amrex::Real temp = 300;
         molefrac[N2_ID] = 1 - prob_parm.x_O2_main;
@@ -374,6 +397,54 @@ struct MyProblemSpecificFunctions : public DefaultProblemSpecificFunctions
     amrex::Gpu::streamSynchronize();
   }
   
+  // Wall sections of the Inflow boundaries (z-low, r-high): zero the face
+  // diffusivity of species (incl. Soret), giving impermeable walls, and of
+  // temperature unless prob.isothermal_walls = 1 (then T is held at the
+  // bcnormal value, 300 K). Velocity and AngMom keep their Dirichlet no-slip
+  // value.
+  AMREX_GPU_DEVICE
+  AMREX_FORCE_INLINE
+  static void zero_visc(
+    int i,
+    int j,
+    int k,
+    amrex::Array4<amrex::Real> const& beta,
+    amrex::GeometryData const& geomdata,
+    amrex::Box const& domainBox,
+    const int dir,
+    const int beta_comp,
+    const int nComp,
+    MyProbParm const& prob_parm)
+  {
+    // beta holds only the nComp requested components, starting at 0.
+    // Identify the caller by (beta_comp, nComp) in the diff_cc layout:
+    // species [0, NUM_SPECIES), lambda at NUM_SPECIES, Soret at NUM_SPECIES+2.
+    const bool species =
+      (nComp == NUM_SPECIES) && (beta_comp == 0 || beta_comp == NUM_SPECIES + 2);
+    const bool temperature = (nComp == 1) && (beta_comp == NUM_SPECIES) &&
+                             (prob_parm.isothermal_walls == 0);
+    if (!species && !temperature) {
+      return;
+    }
+
+    const amrex::Real* prob_lo = geomdata.ProbLo();
+    const amrex::Real* dx = geomdata.CellSize();
+    bool wall = false;
+    if (dir == 1 && j == domainBox.smallEnd(1)) { // z-low faces
+      const amrex::Real r = prob_lo[0] + (i + 0.5) * dx[0];
+      wall = !zlo_is_inflow(r, prob_parm);
+    } else if (dir == 0 && i == domainBox.bigEnd(0)) { // r-high faces
+      const amrex::Real z = prob_lo[1] + (j + 0.5) * dx[1];
+      wall = !rhi_is_main_inflow(z, prob_parm) &&
+             !rhi_is_quench_inflow(z, prob_parm);
+    }
+    if (wall) {
+      for (int n = 0; n < nComp; n++) {
+        beta(i, j, k, n) = 0.0;
+      }
+    }
+  }
+
   static void modify_ext_sources(
     amrex::Real time,
     amrex::Real /*dt*/,

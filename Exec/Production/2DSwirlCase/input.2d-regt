@@ -55,10 +55,10 @@ amr.derive_plot_vars = avg_pressure mag_vort mass_fractions chargedistrib angmom
 
 #--------------------------- Problem -------------------------------
 prob.P_mean = 101325.0
-prob.bottom_rotation = 0           # 1: z-low wall rotates as a solid body (implicit swirl only)
-prob.bottom_omega    = 0.0         # its angular velocity [rad/s]
 
 prob.uz = 0.00                      # Axial injection not used for now
+prob.inlet_utheta = 0.0               # z-low inlet swirl: uniform u_theta [m/s], or
+prob.inlet_omega  = 0.0               #   solid-body rotation [rad/s] (not both)
 prob.inlet_center = 0.010
 prob.inlet_delta  = 0.019
 
@@ -69,6 +69,7 @@ prob.main_delta     = 0.001
 prob.x_O2_main      = 0.00   # 0.00
 
 prob.quench_flag    = 0             # Quench Radial Injection
+prob.isothermal_walls = 0           # wall sections of inflow boundaries: 0 adiabatic, 1 isothermal (300 K); always impermeable
 prob.ur_quench      = -1.81 
 prob.quench_center  = 0.1981
 prob.quench_delta   = 0.001

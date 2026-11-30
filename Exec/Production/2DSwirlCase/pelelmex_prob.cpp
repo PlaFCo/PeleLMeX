@@ -24,21 +24,18 @@ PeleLM::readProbParm()
   pp.query("pertmag", PeleLM::prob_parm->pertmag);
 
   pp.query("uz", PeleLM::prob_parm->uz);
+  pp.query("inlet_utheta", PeleLM::prob_parm->inlet_utheta);
+  pp.query("inlet_omega", PeleLM::prob_parm->inlet_omega);
+  if (PeleLM::prob_parm->inlet_utheta != 0.0 &&
+      PeleLM::prob_parm->inlet_omega != 0.0) {
+    amrex::Abort("2DSwirlCase: set either prob.inlet_utheta or "
+                 "prob.inlet_omega for the z-low inlet swirl, not both");
+  }
   pp.query("inlet_center", PeleLM::prob_parm->inletcenter);
   pp.query("inlet_delta", PeleLM::prob_parm->inletdelta);
 
   pp.query("ur", PeleLM::prob_parm->ur);
   pp.query("utheta", PeleLM::prob_parm->utheta);
-
-  pp.query("bottom_rotation", PeleLM::prob_parm->bottom_rotation);
-  pp.query("bottom_omega", PeleLM::prob_parm->bottom_omega);
-  if (PeleLM::prob_parm->bottom_rotation != 0) {
-    amrex::Print() << "WARNING: 2DSwirlCase: solid-body rotation of the z-low "
-                      "wall, omega = "
-                   << PeleLM::prob_parm->bottom_omega
-                   << " rad/s (only honoured with peleLM.swirl_implicit = 1;"
-                      " the explicit swirl kernel uses u_theta = 0 there)\n";
-  }
   pp.query("main_center", PeleLM::prob_parm->main_center);
   pp.query("main_delta", PeleLM::prob_parm->main_delta);
 
@@ -46,6 +43,7 @@ PeleLM::readProbParm()
   pp.query("x_O2_quench", PeleLM::prob_parm->x_O2_quench);
 
   pp.query("quench_flag", PeleLM::prob_parm->quench_flag);
+  pp.query("isothermal_walls", PeleLM::prob_parm->isothermal_walls);
   pp.query("ur_quench", PeleLM::prob_parm->ur_quench);
   pp.query("quench_center", PeleLM::prob_parm->quench_center);
   pp.query("quench_delta", PeleLM::prob_parm->quench_delta);
