@@ -421,10 +421,12 @@ PeleLM::readParameters()
     }
   }
 
-  m_nAux = pp.countval("aux_vars");
+  // User auxiliary variables; with AXISWIRL, AngMom is appended last
+  const int nUserAux = pp.countval("aux_vars");
+  m_nAux = nUserAux;
 
 #ifdef PELE_USE_AXISWIRL
-  m_angmom_aux = m_nAux;
+  m_angmom_aux = nUserAux;
   m_nAux += 1;
 #endif
 
@@ -434,7 +436,7 @@ PeleLM::readParameters()
     m_aux_advect.resize(m_nAux);
     m_DiffTypeAux.resize(m_nAux);
     m_aux_Schmidt.resize(m_nAux);
-    for (int n = m_nAux-2; n > -1; --n) {
+    for (int n = 0; n < nUserAux; ++n) {
       pp.get("aux_vars", m_aux_names[n], n);
       std::string aux_prefix = "peleLM." + m_aux_names[n];
       amrex::ParmParse ppa(aux_prefix);
