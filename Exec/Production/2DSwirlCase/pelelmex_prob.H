@@ -22,29 +22,38 @@ struct MyProbParm : public ProbParmDefault
 {
   int nSDCmax = 1; // peleLM.sdc_iterMax, read in readProbParm
 
-  amrex::Real uz = 0.0;
-  amrex::Real inlet_utheta = 0.0; // z-low inlet swirl: uniform u_theta [m/s]
-  amrex::Real inlet_omega = 0.0;  // or solid-body rotation [rad/s] (not both)
-  amrex::Real inletcenter = 0.01;
-  amrex::Real inletdelta = 0.002;
+  // Inflows. Each has: normal velocity, band (center, full width),
+  // O2 mole fraction (rest N2), temperature. A band without inward velocity
+  // is a wall.
+  // z-low (bottom) inlet; swirl as uniform u_theta or solid-body omega
+  amrex::Real bottom_uz = 0.0;
+  amrex::Real bottom_utheta = 0.0;
+  amrex::Real bottom_omega = 0.0;
+  amrex::Real bottom_center = 0.01;
+  amrex::Real bottom_width = 0.004;
+  amrex::Real bottom_x_O2 = 0.5;
+  amrex::Real bottom_T = 300.0;
 
-  amrex::Real ur = 0.0;
-  amrex::Real utheta = 0.0;
+  // r-high main (tangential) injection
+  amrex::Real main_ur = 0.0;
+  amrex::Real main_utheta = 0.0;
   amrex::Real main_center = 0.070;
-  amrex::Real main_delta = 0.001;
+  amrex::Real main_width = 0.001;
+  amrex::Real main_x_O2 = 0.5;
+  amrex::Real main_T = 300.0;
 
-  amrex::Real ur_quench  = 0.0;
-  amrex::Real quench_center  = 0.192;
-  amrex::Real quench_delta  = 0.001;
+  // r-high quench (radial) injection
   bool quench_flag = false;
-  int isothermal_walls = 0; // wall sections of inflows: 0 adiabatic, 1 isothermal
+  amrex::Real quench_ur = 0.0;
+  amrex::Real quench_center = 0.192;
+  amrex::Real quench_width = 0.001;
+  amrex::Real quench_x_O2 = 0.5;
+  amrex::Real quench_T = 300.0;
 
-  amrex::Real x_O2_main = 0.5;
-  amrex::Real x_O2_quench = 0.5;
-
-  amrex::Real standoff = 0.0;
-  amrex::Real pertmag = 0.0004;
-  int meanFlowDir = 1;
+  // Wall sections of the inflow boundaries: always impermeable;
+  // adiabatic (0) or isothermal at wall_T (1)
+  int isothermal_walls = 0;
+  amrex::Real wall_T = 300.0;
 
   amrex::Real sponge_gamma = 1;
   amrex::Real sponge_zstart = 0.27;
@@ -108,8 +117,8 @@ struct MyProblemSpecificFunctions : public DefaultProblemSpecificFunctions
 
     pert = 0.0;
     state(i, j, k, TEMP) = 300.0; //pmf_vals[0];
-    molefrac[N2_ID] = 1 - prob_parm.x_O2_main;
-    molefrac[O2_ID] = prob_parm.x_O2_main;
+    molefrac[N2_ID] = 1 - prob_parm.main_x_O2;
+    molefrac[O2_ID] = prob_parm.main_x_O2;
     eos.X2Y(molefrac, massfrac);
 
     AMREX_D_TERM(state(i, j, k, VELX) = 0.0;
@@ -141,23 +150,23 @@ struct MyProblemSpecificFunctions : public DefaultProblemSpecificFunctions
     //aux(i, j, k, aux.nComp()-1) = (30*0.005*(r/0.005)/(1+(r/0.005)*(r/0.005)))*r*state(i,j,k,DENSITY); // decreasing velocity but increasing l_z
   }
 
-  // Inflow zones of the Inflow-type boundaries (z-low, r-high). A section
-  // with no inward normal velocity is a wall. Shared by bcnormal_aux and
-  // zero_visc so both use the same zones.
+  // Inflow zones of the Inflow-type boundaries (z-low, r-high). A band
+  // without inward normal velocity is a wall. Shared by bcnormal,
+  // bcnormal_aux and zero_visc so all use the same zones.
   AMREX_GPU_HOST_DEVICE
   AMREX_FORCE_INLINE
   static bool zlo_is_inflow(const amrex::Real r, MyProbParm const& pp)
   {
-    return (r > pp.inletcenter - pp.inletdelta) &&
-           (r < pp.inletcenter + pp.inletdelta) && (pp.uz > 0.0);
+    return (std::abs(r - pp.bottom_center) < 0.5 * pp.bottom_width) &&
+           (pp.bottom_uz > 0.0);
   }
 
   AMREX_GPU_HOST_DEVICE
   AMREX_FORCE_INLINE
   static bool rhi_is_main_inflow(const amrex::Real z, MyProbParm const& pp)
   {
-    return (std::abs(z - pp.main_center) < 0.5 * pp.main_delta) &&
-           (pp.ur < 0.0);
+    return (std::abs(z - pp.main_center) < 0.5 * pp.main_width) &&
+           (pp.main_ur < 0.0);
   }
 
   AMREX_GPU_HOST_DEVICE
@@ -165,8 +174,29 @@ struct MyProblemSpecificFunctions : public DefaultProblemSpecificFunctions
   static bool rhi_is_quench_inflow(const amrex::Real z, MyProbParm const& pp)
   {
     return pp.quench_flag &&
-           (std::abs(z - pp.quench_center) < 0.5 * pp.quench_delta) &&
-           (pp.ur_quench < 0.0);
+           (std::abs(z - pp.quench_center) < 0.5 * pp.quench_width) &&
+           (pp.quench_ur < 0.0);
+  }
+
+  // N2/O2 mixture at (T, x_O2, P_mean): mass fractions and density [kg/m^3]
+  AMREX_GPU_HOST_DEVICE
+  AMREX_FORCE_INLINE
+  static void
+  n2o2_gas(
+    const amrex::Real T,
+    const amrex::Real x_O2,
+    MyProbParm const& pp,
+    amrex::Real massfrac[NUM_SPECIES],
+    amrex::Real& rho)
+  {
+    auto eos = pele::physics::PhysicsType::eos();
+    amrex::Real molefrac[NUM_SPECIES] = {0.0};
+    molefrac[N2_ID] = 1.0 - x_O2;
+    molefrac[O2_ID] = x_O2;
+    eos.X2Y(molefrac, massfrac);
+    amrex::Real rho_cgs = 0.0;
+    eos.PYT2R(pp.P_mean * 10.0, massfrac, T, rho_cgs);
+    rho = rho_cgs * 1.0e3;
   }
 
   AMREX_GPU_DEVICE
@@ -176,66 +206,35 @@ struct MyProblemSpecificFunctions : public DefaultProblemSpecificFunctions
     amrex::CellData<amrex::Real>& aux_ext,
     const int idir,
     const int sgn,
-    const amrex::Real time,
+    const amrex::Real /*time*/,
     amrex::GeometryData const& geomdata,
     MyProbParm const& prob_parm,
-    pele::physics::PMF::PmfData::DataContainer const* pmf_data)
+    pele::physics::PMF::PmfData::DataContainer const* /*pmf_data*/)
   {
-    auto eos = pele::physics::PhysicsType::eos();
-    amrex::Real molefrac[NUM_SPECIES] = {0.0};
+    // AngMom = rho r u_theta on inflow bands; wall sections are no-slip,
+    // u_theta = 0 (Dirichlet, like the velocity).
+    const int naux = aux_ext.ncomp - 1;
     amrex::Real massfrac[NUM_SPECIES] = {0.0};
-    int naux = aux_ext.ncomp-1;
+    amrex::Real rho = 0.0;
+    aux_ext[naux] = 0.0;
 
-
-    if (idir == 1 && sgn == 1) {
-      // Inflow section: swirl given as a uniform u_theta or a solid-body
-      // omega (r varies along this boundary). Wall sections: no-slip,
-      // u_theta = 0 (Dirichlet, like the velocity).
-      aux_ext[naux] = 0.0;
-      amrex::Real utheta = 0.0;
-      amrex::Real r = x[0];
+    if (idir == 1 && sgn == 1) { // z-low
+      const amrex::Real r = x[0];
       if (zlo_is_inflow(r, prob_parm)) {
-        utheta = prob_parm.inlet_utheta + prob_parm.inlet_omega * r;
+        n2o2_gas(prob_parm.bottom_T, prob_parm.bottom_x_O2, prob_parm, massfrac, rho);
+        const amrex::Real utheta =
+          prob_parm.bottom_utheta + prob_parm.bottom_omega * r;
+        aux_ext[naux] = rho * r * utheta;
       }
-      
-      amrex::Real temp = 300;
-      molefrac[N2_ID] = 1 - prob_parm.x_O2_main;
-      molefrac[O2_ID] = prob_parm.x_O2_main;
-      eos.X2Y(molefrac, massfrac);
-
-      amrex::Real rho_cgs, P_cgs, RhoH_temp;
-      P_cgs = prob_parm.P_mean*10.0;
-
-      eos.PYT2R(P_cgs, massfrac, temp, rho_cgs);
-      amrex::Real density = rho_cgs*1.0e3;
-      
-      aux_ext[naux] = density * r * utheta;
-    } else if (idir == 0 && sgn == -1){
-      aux_ext[naux] = 0.0;
-
-      if (rhi_is_main_inflow(x[1], prob_parm)){ // Main injection
-        amrex::Real utheta = 0.0;
-        amrex::Real temp = 300;
-        molefrac[N2_ID] = 1 - prob_parm.x_O2_main;
-        molefrac[O2_ID] = prob_parm.x_O2_main;
-        eos.X2Y(molefrac, massfrac);
-
-        amrex::Real rho_cgs, P_cgs, RhoH_temp;
-        P_cgs = prob_parm.P_mean*10.0;
-
-        eos.PYT2R(P_cgs, massfrac, temp, rho_cgs);
-        amrex::Real density = rho_cgs*1.0e3;
-
-        utheta = prob_parm.utheta;
+    } else if (idir == 0 && sgn == -1) { // r-high
+      if (rhi_is_main_inflow(x[1], prob_parm)) {
+        n2o2_gas(prob_parm.main_T, prob_parm.main_x_O2, prob_parm, massfrac, rho);
         // ext_dir values live on the boundary face: use the wall radius,
         // not the ghost-cell centre x[0]
         const amrex::Real r_wall = geomdata.ProbHi()[0];
-        aux_ext[naux] = density * r_wall * utheta;
-      } else if (x[1]>prob_parm.quench_center - 0.5*prob_parm.quench_delta && x[1]<prob_parm.quench_center + 0.5*prob_parm.quench_delta && prob_parm.quench_flag){ // Radial injection
-        aux_ext[naux] = 0.0;
-      }else{
-        aux_ext[naux] = 0.0;
+        aux_ext[naux] = rho * r_wall * prob_parm.main_utheta;
       }
+      // quench injection is radial: no swirl
     }
   }
 
@@ -247,101 +246,46 @@ struct MyProblemSpecificFunctions : public DefaultProblemSpecificFunctions
     amrex::Real s_ext[NVAR],
     const int idir,
     const int sgn,
-    const amrex::Real time,
-    amrex::GeometryData const& geomdata,
+    const amrex::Real /*time*/,
+    amrex::GeometryData const& /*geomdata*/,
     MyProbParm const& prob_parm,
     pele::physics::PMF::PmfData::DataContainer const* /*pmf_data*/)
   {
-    const amrex::Real* prob_lo = geomdata.ProbLo();
-    amrex::GpuArray<amrex::Real, NUM_SPECIES + 4> pmf_vals = {0.0};
-    amrex::Real molefrac[NUM_SPECIES] = {0.0};
-    amrex::Real massfrac[NUM_SPECIES] = {0.0};
+    // Defaults: wall section (no-slip, wall_T, main composition). The wall
+    // composition is not used: species are impermeable there (zero_visc).
+    AMREX_D_TERM(s_ext[VELX] = 0.0;, s_ext[VELY] = 0.0;, s_ext[VELZ] = 0.0);
+    amrex::Real T = prob_parm.wall_T;
+    amrex::Real x_O2 = prob_parm.main_x_O2;
+
+    if (idir == 1 && sgn == 1) { // z-low
+      if (zlo_is_inflow(x[0], prob_parm)) {
+        s_ext[VELY] = prob_parm.bottom_uz;
+        T = prob_parm.bottom_T;
+        x_O2 = prob_parm.bottom_x_O2;
+      }
+    } else if (idir == 0 && sgn == -1) { // r-high
+      if (rhi_is_main_inflow(x[1], prob_parm)) {
+        s_ext[VELX] = prob_parm.main_ur;
+        T = prob_parm.main_T;
+        x_O2 = prob_parm.main_x_O2;
+      } else if (rhi_is_quench_inflow(x[1], prob_parm)) {
+        s_ext[VELX] = prob_parm.quench_ur;
+        T = prob_parm.quench_T;
+        x_O2 = prob_parm.quench_x_O2;
+      }
+    }
 
     auto eos = pele::physics::PhysicsType::eos();
-
-        
-    if (idir == 1 && sgn == 1) {
-      amrex::Real r = x[0];
-      
-      AMREX_D_TERM(
-          s_ext[VELX] = 0.0;, s_ext[VELY] = 0.0;
-          , s_ext[VELZ] = 0.0);
-     
-      amrex::Real center = prob_parm.inletcenter;
-      amrex::Real deltac = prob_parm.inletdelta;
-      amrex::Real ymin = center-deltac;
-      amrex::Real ymax = center+deltac;
-
-
-      if (x[0]<ymax && x[0]>ymin){
-        AMREX_D_TERM(
-            s_ext[VELX] = 0.0; //*std::cos(0.5*3.14159*(x[1]-center)/deltac);
-          , s_ext[VELY] = prob_parm.uz; //*std::sin(0.5*3.14159*(x[1]-center)/deltac);
-          , s_ext[VELZ] = 0.0);
-      }
-      
-      s_ext[TEMP] = 300;// pmf_vals[0];
-                        //
-      molefrac[N2_ID] = 1 - prob_parm.x_O2_main;
-      molefrac[O2_ID] = prob_parm.x_O2_main;
-      eos.X2Y(molefrac, massfrac);
-
-      amrex::Real rho_cgs, P_cgs, RhoH_temp;
-      P_cgs = prob_parm.P_mean * 10.0;
-
-      eos.PYT2R(P_cgs, massfrac, s_ext[TEMP], rho_cgs);
-      s_ext[DENSITY] = rho_cgs * 1.0e3;
-
-      eos.TY2H(s_ext[TEMP], massfrac, RhoH_temp);
-      s_ext[RHOH] =
-        RhoH_temp * 1.0e-4 * s_ext[DENSITY]; // CGS -> MKS conversion
-
-      for (int n = 0; n < NUM_SPECIES; n++) {
-        s_ext[FIRSTSPEC + n] = massfrac[n] * s_ext[DENSITY];
-      }
-    }else if (idir == 0){
-      AMREX_D_TERM(
-          s_ext[VELX] = 0.0;, s_ext[VELY] = 0.0;
-          , s_ext[VELZ] = 0.0);
-
-      s_ext[TEMP] = 300;// pmf_vals[0];
-      molefrac[N2_ID] = 1 - prob_parm.x_O2_main;
-      molefrac[O2_ID] = prob_parm.x_O2_main;
-
-      if (x[1]>prob_parm.main_center - 0.5*prob_parm.main_delta && x[1]<prob_parm.main_center + 0.5*prob_parm.main_delta){
-        AMREX_D_TERM(
-            s_ext[VELX] = prob_parm.ur; //*std::cos(0.5*3.14159*(x[1]-center)/deltac); // equivalent to 5 slm
-          , s_ext[VELY] = 0.0; //*std::sin(0.5*3.14159*(x[1]-center)/deltac);
-          , s_ext[VELZ] = 0.0);
-        
-        s_ext[TEMP] = 300;// pmf_vals[0];
-        molefrac[N2_ID] = 1 - prob_parm.x_O2_main;
-        molefrac[O2_ID] = prob_parm.x_O2_main;
-      } else if (x[1]>prob_parm.quench_center - 0.5*prob_parm.quench_delta && x[1]<prob_parm.quench_center + 0.5*prob_parm.quench_delta && prob_parm.quench_flag) {
-        AMREX_D_TERM(
-            s_ext[VELX] = prob_parm.ur_quench; 
-          , s_ext[VELY] = 0.0;
-          , s_ext[VELZ] = 0.0);
-        
-        s_ext[TEMP] = 300;// pmf_vals[0];
-
-        molefrac[N2_ID] =  1.00 - prob_parm.x_O2_quench;  // Quench gas
-        molefrac[O2_ID] =  prob_parm.x_O2_quench;
-      }
-
-      eos.X2Y(molefrac, massfrac);
-      amrex::Real rho_cgs, P_cgs, RhoH_temp;
-      P_cgs = prob_parm.P_mean * 10.0;
-
-      eos.PYT2R(P_cgs, massfrac, s_ext[TEMP], rho_cgs);
-      s_ext[DENSITY] = rho_cgs * 1.0e3;
-
-      eos.TY2H(s_ext[TEMP], massfrac, RhoH_temp);
-      s_ext[RHOH] = RhoH_temp * 1.0e-4 * s_ext[DENSITY]; // CGS -> MKS conversion
-
-      for (int n = 0; n < NUM_SPECIES; n++) {
-        s_ext[FIRSTSPEC + n] = massfrac[n] * s_ext[DENSITY];
-      }
+    amrex::Real massfrac[NUM_SPECIES] = {0.0};
+    amrex::Real rho = 0.0;
+    n2o2_gas(T, x_O2, prob_parm, massfrac, rho);
+    s_ext[TEMP] = T;
+    s_ext[DENSITY] = rho;
+    amrex::Real h_cgs = 0.0;
+    eos.TY2H(T, massfrac, h_cgs);
+    s_ext[RHOH] = h_cgs * 1.0e-4 * rho; // CGS -> MKS
+    for (int n = 0; n < NUM_SPECIES; n++) {
+      s_ext[FIRSTSPEC + n] = massfrac[n] * rho;
     }
   }
 
@@ -399,8 +343,8 @@ struct MyProblemSpecificFunctions : public DefaultProblemSpecificFunctions
   
   // Wall sections of the Inflow boundaries (z-low, r-high): zero the face
   // diffusivity of species (incl. Soret), giving impermeable walls, and of
-  // temperature unless prob.isothermal_walls = 1 (then T is held at the
-  // bcnormal value, 300 K). Velocity and AngMom keep their Dirichlet no-slip
+  // temperature unless prob.isothermal_walls = 1 (then T is held at
+  // prob.wall_T by bcnormal). Velocity and AngMom keep their Dirichlet no-slip
   // value.
   AMREX_GPU_DEVICE
   AMREX_FORCE_INLINE

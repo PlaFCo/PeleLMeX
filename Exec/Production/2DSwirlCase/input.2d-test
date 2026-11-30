@@ -25,24 +25,38 @@ amr.max_grid_size   = 32            # max box size
 #--------------------------- Problem -------------------------------
 prob.P_mean = 101325.0
 
-prob.uz = 0.00                      # Axial injection not used for now
-prob.inlet_utheta = 0.0               # z-low inlet swirl: uniform u_theta [m/s], or
-prob.inlet_omega  = 0.0               #   solid-body rotation [rad/s] (not both)
-prob.inlet_center = 0.010
-prob.inlet_delta  = 0.019
+# Inflows: <name>_center / <name>_width (full width) locate the band, the
+# normal velocity must point into the domain, otherwise the band is a wall.
+# Composition is N2/O2 (x_O2 = O2 mole fraction).
 
-prob.ur         = -1.679            # Main Tangential injection  -1,679
-prob.utheta     = 7.75              # 7.75
+# Bottom (z-low) inlet
+prob.bottom_uz      = 0.00          # axial velocity [m/s] (not used for now)
+prob.bottom_utheta  = 0.0           # swirl: uniform u_theta [m/s], or
+prob.bottom_omega   = 0.0           #   solid-body rotation [rad/s] (not both)
+prob.bottom_center  = 0.010
+prob.bottom_width   = 0.038
+prob.bottom_x_O2    = 0.00
+prob.bottom_T       = 300.0
+
+# Main tangential injection (r-high)
+prob.main_ur        = -1.679        # radial velocity [m/s] (-1.679 is 10 slm in current setup)
+prob.main_utheta    = 7.75          # swirl velocity [m/s]  (7.75 is 10 slm in current setup)
 prob.main_center    = 0.063
-prob.main_delta     = 0.001
-prob.x_O2_main      = 0.00   # 0.00
+prob.main_width     = 0.001
+prob.main_x_O2      = 0.00
+prob.main_T         = 300.0
 
-prob.quench_flag    = 0             # Quench Radial Injection
-prob.isothermal_walls = 0           # wall sections of inflow boundaries: 0 adiabatic, 1 isothermal (300 K); always impermeable
-prob.ur_quench      = -1.81 
+# Quench radial injection (r-high)
+prob.quench_flag    = 0
+prob.quench_ur      = -1.81
 prob.quench_center  = 0.1981
-prob.quench_delta   = 0.001
-prob.x_O2_quench    = 1.00
+prob.quench_width   = 0.001
+prob.quench_x_O2    = 1.00
+prob.quench_T       = 300.0
+
+# Wall sections of the inflow boundaries (always impermeable)
+prob.isothermal_walls = 0           # 0: adiabatic, 1: isothermal at wall_T
+prob.wall_T           = 300.0
 
 prob.sponge_gamma   = 1             # Angular Momentum Sponge
 prob.sponge_zstart  = 0.27

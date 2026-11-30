@@ -18,35 +18,41 @@ PeleLM::readProbParm()
   amrex::ParmParse ppl("peleLM");
   ppl.query("sdc_iterMax", PeleLM::prob_parm->nSDCmax);
 
-  std::string type;
   pp.query("P_mean", prob_parm->P_mean);
-  pp.query("standoff", PeleLM::prob_parm->standoff);
-  pp.query("pertmag", PeleLM::prob_parm->pertmag);
 
-  pp.query("uz", PeleLM::prob_parm->uz);
-  pp.query("inlet_utheta", PeleLM::prob_parm->inlet_utheta);
-  pp.query("inlet_omega", PeleLM::prob_parm->inlet_omega);
-  if (PeleLM::prob_parm->inlet_utheta != 0.0 &&
-      PeleLM::prob_parm->inlet_omega != 0.0) {
-    amrex::Abort("2DSwirlCase: set either prob.inlet_utheta or "
-                 "prob.inlet_omega for the z-low inlet swirl, not both");
+  // z-low (bottom) inlet
+  pp.query("bottom_uz", PeleLM::prob_parm->bottom_uz);
+  pp.query("bottom_utheta", PeleLM::prob_parm->bottom_utheta);
+  pp.query("bottom_omega", PeleLM::prob_parm->bottom_omega);
+  if (PeleLM::prob_parm->bottom_utheta != 0.0 &&
+      PeleLM::prob_parm->bottom_omega != 0.0) {
+    amrex::Abort("2DSwirlCase: set either prob.bottom_utheta or "
+                 "prob.bottom_omega for the bottom inlet swirl, not both");
   }
-  pp.query("inlet_center", PeleLM::prob_parm->inletcenter);
-  pp.query("inlet_delta", PeleLM::prob_parm->inletdelta);
+  pp.query("bottom_center", PeleLM::prob_parm->bottom_center);
+  pp.query("bottom_width", PeleLM::prob_parm->bottom_width);
+  pp.query("bottom_x_O2", PeleLM::prob_parm->bottom_x_O2);
+  pp.query("bottom_T", PeleLM::prob_parm->bottom_T);
 
-  pp.query("ur", PeleLM::prob_parm->ur);
-  pp.query("utheta", PeleLM::prob_parm->utheta);
+  // r-high main (tangential) injection
+  pp.query("main_ur", PeleLM::prob_parm->main_ur);
+  pp.query("main_utheta", PeleLM::prob_parm->main_utheta);
   pp.query("main_center", PeleLM::prob_parm->main_center);
-  pp.query("main_delta", PeleLM::prob_parm->main_delta);
+  pp.query("main_width", PeleLM::prob_parm->main_width);
+  pp.query("main_x_O2", PeleLM::prob_parm->main_x_O2);
+  pp.query("main_T", PeleLM::prob_parm->main_T);
 
-  pp.query("x_O2_main", PeleLM::prob_parm->x_O2_main);
-  pp.query("x_O2_quench", PeleLM::prob_parm->x_O2_quench);
-
+  // r-high quench (radial) injection
   pp.query("quench_flag", PeleLM::prob_parm->quench_flag);
-  pp.query("isothermal_walls", PeleLM::prob_parm->isothermal_walls);
-  pp.query("ur_quench", PeleLM::prob_parm->ur_quench);
+  pp.query("quench_ur", PeleLM::prob_parm->quench_ur);
   pp.query("quench_center", PeleLM::prob_parm->quench_center);
-  pp.query("quench_delta", PeleLM::prob_parm->quench_delta);
+  pp.query("quench_width", PeleLM::prob_parm->quench_width);
+  pp.query("quench_x_O2", PeleLM::prob_parm->quench_x_O2);
+  pp.query("quench_T", PeleLM::prob_parm->quench_T);
+
+  // wall sections of the inflow boundaries
+  pp.query("isothermal_walls", PeleLM::prob_parm->isothermal_walls);
+  pp.query("wall_T", PeleLM::prob_parm->wall_T);
 
   pp.query("sponge_gamma", PeleLM::prob_parm->sponge_gamma);
   pp.query("sponge_zstart", PeleLM::prob_parm->sponge_zstart);
@@ -64,7 +70,6 @@ PeleLM::readProbParm()
   pp.query("plot_harps_int", PeleLM::prob_parm->plot_harps_int);
   pp.query("harps_verbose", PeleLM::prob_parm->harps_verbose);
   pp.query("normalize_power", PeleLM::prob_parm->normalize_power);
-  pp.query("harps_verbose", PeleLM::prob_parm->harps_verbose);
 
   std::string plot_harps_file_str; 
   pp.query("plot_harps_file", plot_harps_file_str); std::strncpy(prob_parm->plot_harps_file.data(), plot_harps_file_str.c_str(), 64); prob_parm->plot_harps_file[63] = '\0'; // Ensure null-termination
