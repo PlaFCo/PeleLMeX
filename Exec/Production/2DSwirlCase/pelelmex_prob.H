@@ -42,7 +42,8 @@ struct MyProbParm : public ProbParmDefault
   amrex::Real standoff = 0.0;
   amrex::Real pertmag = 0.0004;
   int meanFlowDir = 1;
-  amrex::Real solidBody = 0.01;
+  int bottom_rotation = 0;          // 1: solid-body rotation of the z-low wall
+  amrex::Real bottom_omega = 0.0;   // its angular velocity [rad/s]
 
   amrex::Real sponge_gamma = 1;
   amrex::Real sponge_zstart = 0.27;
@@ -182,8 +183,10 @@ struct MyProblemSpecificFunctions : public DefaultProblemSpecificFunctions
       eos.PYT2R(P_cgs, massfrac, temp, rho_cgs);
       amrex::Real density = rho_cgs*1.0e3;
       
-      //aux_ext[naux] = density * r * utheta;
-      aux_ext[naux] = (20*r/0.01)*r*density;
+      if (prob_parm.bottom_rotation != 0) {
+        utheta += prob_parm.bottom_omega * r; // solid-body rotating floor
+      }
+      aux_ext[naux] = density * r * utheta;
     } else if (idir == 0 && sgn == -1){
       aux_ext[naux] = 0.0;
 
@@ -201,7 +204,10 @@ struct MyProblemSpecificFunctions : public DefaultProblemSpecificFunctions
         amrex::Real density = rho_cgs*1.0e3;
 
         utheta = prob_parm.utheta;
-        aux_ext[naux] = density*0.013*utheta;
+        // ext_dir values live on the boundary face: use the wall radius,
+        // not the ghost-cell centre x[0]
+        const amrex::Real r_wall = geomdata.ProbHi()[0];
+        aux_ext[naux] = density * r_wall * utheta;
       } else if (x[1]>prob_parm.quench_center - 0.5*prob_parm.quench_delta && x[1]<prob_parm.quench_center + 0.5*prob_parm.quench_delta && prob_parm.quench_flag){ // Radial injection
         aux_ext[naux] = 0.0;
       }else{

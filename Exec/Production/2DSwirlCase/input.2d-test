@@ -24,7 +24,8 @@ amr.max_grid_size   = 32            # max box size
 
 #--------------------------- Problem -------------------------------
 prob.P_mean = 101325.0
-prob.solidBody = 40000.0
+prob.bottom_rotation = 0           # 1: z-low wall rotates as a solid body (implicit swirl only)
+prob.bottom_omega    = 0.0         # its angular velocity [rad/s]
 
 prob.uz = 0.00                      # Axial injection not used for now
 prob.inlet_center = 0.010

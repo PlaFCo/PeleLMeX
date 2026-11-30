@@ -22,7 +22,6 @@ PeleLM::readProbParm()
   pp.query("P_mean", prob_parm->P_mean);
   pp.query("standoff", PeleLM::prob_parm->standoff);
   pp.query("pertmag", PeleLM::prob_parm->pertmag);
-  pp.query("solidBody", PeleLM::prob_parm->solidBody);
 
   pp.query("uz", PeleLM::prob_parm->uz);
   pp.query("inlet_center", PeleLM::prob_parm->inletcenter);
@@ -30,6 +29,16 @@ PeleLM::readProbParm()
 
   pp.query("ur", PeleLM::prob_parm->ur);
   pp.query("utheta", PeleLM::prob_parm->utheta);
+
+  pp.query("bottom_rotation", PeleLM::prob_parm->bottom_rotation);
+  pp.query("bottom_omega", PeleLM::prob_parm->bottom_omega);
+  if (PeleLM::prob_parm->bottom_rotation != 0) {
+    amrex::Print() << "WARNING: 2DSwirlCase: solid-body rotation of the z-low "
+                      "wall, omega = "
+                   << PeleLM::prob_parm->bottom_omega
+                   << " rad/s (only honoured with peleLM.swirl_implicit = 1;"
+                      " the explicit swirl kernel uses u_theta = 0 there)\n";
+  }
   pp.query("main_center", PeleLM::prob_parm->main_center);
   pp.query("main_delta", PeleLM::prob_parm->main_delta);
 
