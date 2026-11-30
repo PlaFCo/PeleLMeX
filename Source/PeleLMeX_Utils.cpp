@@ -171,6 +171,21 @@ PeleLM::addAxisymmetricSwirlDiffusionToAuxDiffTerm(
         return (std::isnan(val) || val <= 0.0) ? mu_c : val;
       }; 
 
+      // u_theta on an ext_dir boundary face: the ghost cell holds the face
+      // values of ell and rho (filled from bcnormal_aux / bcnormal).
+      auto u_bc = [&] AMREX_GPU_DEVICE(
+                    int ii, int jj, int kk, amrex::Real r_face) noexcept
+        -> amrex::Real {
+        const amrex::Real rho_val = rho_ma[box_no](ii, jj, kk, 0);
+        const amrex::Real ell_val = aux_ma[box_no](ii, jj, kk, n);
+        if (
+          rho_val <= 1.0e-12 || std::isnan(rho_val) || std::isnan(ell_val) ||
+          r_face <= 0.0) {
+          return 0.0;
+        }
+        return ell_val / (rho_val * r_face);
+      };
+
       amrex::Real flux_rm = 0.0;
       amrex::Real flux_rp = 0.0;
       amrex::Real tau_zm = 0.0;
@@ -198,9 +213,10 @@ PeleLM::addAxisymmetricSwirlDiffusionToAuxDiffTerm(
         if (bc_hi_x == amrex::BCType::reflect_odd ||
             bc_hi_x == amrex::BCType::ext_dir) {
 
-          const amrex::Real u_wall = 0.0;
+          const amrex::Real u_wall =
+            (bc_hi_x == amrex::BCType::ext_dir) ? u_bc(i + 1, j, k, r_p) : 0.0;
           const amrex::Real dudr_rp = (u_wall - u_c) / (0.5 * dr);
-          const amrex::Real tau_rp = mu_c * dudr_rp;
+          const amrex::Real tau_rp = mu_c * (dudr_rp - u_wall / r_p);
 
           flux_rp = r_p * r_p * tau_rp;
 
@@ -243,7 +259,8 @@ PeleLM::addAxisymmetricSwirlDiffusionToAuxDiffTerm(
         if (bc_lo_y == amrex::BCType::reflect_odd ||
             bc_lo_y == amrex::BCType::ext_dir) {
 
-          const amrex::Real u_wall = 0.0;
+          const amrex::Real u_wall =
+            (bc_lo_y == amrex::BCType::ext_dir) ? u_bc(i, j - 1, k, r_eff) : 0.0;
           tau_zm = mu_c * (u_c - u_wall) / (0.5 * dz);
 
         } else if (
@@ -271,7 +288,8 @@ PeleLM::addAxisymmetricSwirlDiffusionToAuxDiffTerm(
         if (bc_hi_y == amrex::BCType::reflect_odd ||
             bc_hi_y == amrex::BCType::ext_dir) {
 
-          const amrex::Real u_wall = 0.0;
+          const amrex::Real u_wall =
+            (bc_hi_y == amrex::BCType::ext_dir) ? u_bc(i, j + 1, k, r_eff) : 0.0;
           tau_zp = mu_c * (u_wall - u_c) / (0.5 * dz);
 
         } else if (
