@@ -31,6 +31,10 @@ Exec/Production/2DSwirlCase/*.out
 Exec/RegTests/HotBubble/*.dat
 Exec/Production/2DSwirlCase/cfd
 
+# Other runs
+Exec/Production/2DSwirlCase/pelelmex_2d_run*
+Exec/Production/2DSwirlCase/input.2d-run*
+
 
 *.png
 *.pdf
@@ -38,5 +42,4 @@ Exec/Production/2DSwirlCase/cfd
 *.gif
 *.out
 *.err
-Exec/Production/2DSwirlCase/input.2d-run*
 

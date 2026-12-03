@@ -43,7 +43,7 @@ peleLM.base_output_prefix = outdir/
 
 amr.plot_file           = "plt_N2_10slm_600W_reg_"
 amr.check_file          = "chk_N2_10slm_600W_reg_"
-prob.plot_harps_file    = "plt_harps_N2_10slm_600W_"
+prob.plot_harps_file    = "outdir/plt_harps_N2_10slm_600W_reg_"
 amr.check_int           = 1000
 amr.plot_int            = 500
 prob.plot_harps_int     = 500
