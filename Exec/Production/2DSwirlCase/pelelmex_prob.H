@@ -62,15 +62,19 @@ struct MyProbParm : public ProbParmDefault
   amrex::Real total_power = 0.0;
   amrex::Real z_center_waveguide = 0.14;
   int flag_power_shape = 1;
+  amrex::Real power_r_max = 0.008;
+  amrex::Real power_z_half_width = 0.025;
 
   #ifdef PELE_USE_MWSOLVER
 
   amrex::Real EM_t_start = 0.15;
+  int harps_every = 1;
   int plot_harps_int = 100;
   int harps_verbose = 1;
   bool flag_solve_EM = false;
   bool flag_optimize_reflector = false;
   bool normalize_power = true;
+  bool flag_center_power = false;
   amrex::GpuArray<char, 64> plot_harps_file = {"plt_harps"};
 
   #endif

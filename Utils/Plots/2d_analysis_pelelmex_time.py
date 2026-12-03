@@ -6,15 +6,15 @@ import matplotlib.pyplot as plt
 import yt
 
 base_dir = "../../Exec/Production/2DSwirlCase"
-file_prefix = "plt_N2_10slm_600W_corr_"
+file_prefix = "outdir/plt_N2_10slm_1000W_center_"
 use_all_plt = False
-base_step = 52000
+base_step = 37500
 step_size = 500
 n_folders = 200
 
 r_probe = 0.000
 z_probe = None
-z_min = 0.14
+z_min = 0.08
 z_max = 0.16
 n_z_points = 100
 

@@ -20,5 +20,6 @@ double optimizeReflectorPosition(const std::string& config_file_path, const std:
     double y_lower, double y_upper, std::vector<double>& plasma_pabs, std::vector<double>& plasma_efield,
     int max_iterations = 10, double tolerance = 1e-4, int harps_verbose = 1);
 
+double calculate_y_center(const std::vector<double>& pabs, const double* y_ptr, const double* z_ptr, int Ny, int Nz, double y_c,  double r_max);
 
 #endif // HARPS_H

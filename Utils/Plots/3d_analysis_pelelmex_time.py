@@ -6,9 +6,9 @@ import matplotlib.pyplot as plt
 import yt
 
 base_dir = "../../Exec/Production/3D_Microwave"
-file_prefix = "plt_N2_"
+file_prefix = "outdir/plt_3D_N2_20slm_"
 use_all_plt = False
-base_step = 43500
+base_step = 54500
 step_size = 500
 n_folders = 100
 

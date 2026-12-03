@@ -14,6 +14,9 @@ export LD_LIBRARY_PATH=$(spack location -i petsc)/lib:$LD_LIBRARY_PATH
 # Compile the code
 # make -j4
 
+# Compile the code
+# make -j4
+
 # Run the code
 mpirun -np 8 ./PeleLMeX2d.gnu.MPI.AXISWIRL.ex \
                 input.2d-regt

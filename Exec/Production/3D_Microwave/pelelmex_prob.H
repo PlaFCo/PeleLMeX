@@ -230,6 +230,7 @@ struct MyProbParm : public ProbParmDefault
 
   amrex::Real EM_t_start = 0.15;
   int plot_harps_int = 100;
+  int harps_every = 1;
   int harps_verbose = 1;
   bool flag_solve_EM = false;
   bool flag_optimize_reflector = false;
@@ -619,8 +620,9 @@ static void EBUserDefined(
     amrex::Real lbox_tan_o2;
     lbox_tan_o2 = lbox_tan/2.0;
   
-    amrex::Real tanshift = 0.002; //0.004;
-    amrex::Real lengthshift = -0.005;
+    amrex::Real tanshift = 0.004; // distance from tube edge to the center of the tangent cylinder
+    pp.query("tanshift", tanshift);
+    
     // Fillet radii (set to 0 to disable).  These are interpreted as a smoothing length (meters).
     amrex::Real fillet_r = 0.0;
     pp.query("fillet_r", fillet_r);        // between cylinder1 and cylinders2–5
