@@ -4,8 +4,8 @@ import matplotlib.pyplot as plt
 import yt
 
 base_dir = "../../Exec/Production/3D_Microwave"
-z_slice_center = [0.16, 0.22, 0.28, 0.345, 0.357]
-x_center, y_center, r_min, r_max, n_r_points, r_power, dz_half = 0.0, 0.0, 0.0, 0.0135, 20, 1.4, 1e-3
+z_slice_center = [0.217, 0.287, 0.347, 0.357, 0.397]
+x_center, y_center, r_min, r_max, n_r_points, r_power, dz_half = 0.0, 0.0, 0.0, 0.0205, 20, 1.4, 2e-3
 
 cfd_plots_config = {
     "extsource_rhoh": {"log_scale": False, "fix_scale": False},
@@ -112,7 +112,7 @@ def generate_radial_profile_plots(plt_folders, config, prefix="3d_r"):
         plt.close(fig)
 
 if __name__ == "__main__":
-    cfd_folders = get_plt_folders(base_dir, "outdir/plt_3D_N2_20slm_", 55000, 500, 10)
+    cfd_folders = get_plt_folders(base_dir, "outdir/plt_3D_N2_10slm_20mm_", 16000, 500, 1)
     harps_folders = get_plt_folders(base_dir, "outdir/plt_3D_N2_5slm_nouse", 21500, 500, 10)
     if cfd_folders: generate_radial_profile_plots(cfd_folders, cfd_plots_config, prefix="cfd_r")
     if harps_folders: generate_radial_profile_plots(harps_folders, harps_plots_config, prefix="harps_r")

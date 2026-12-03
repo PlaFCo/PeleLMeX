@@ -9,59 +9,20 @@ dir_2d = "../../Exec/Production/2DSwirlCase/outdir/"
 x_probe, y_probe = 0.0, 0.0
 x_center, y_center, r_min, r_max, n_r_points, r_power, dz_half = 0.0, 0.0, 0.0, 0.0135, 20, 1.4, 1e-3
 z_min, z_max, n_z_points, dx_half, dy_half = 0.05, 0.40, 256, 5e-4, 5e-4
-z_flip_offset = 0.420
+z_flip_offset = 0.420 
 slice_pairs = [
     (0.023, 0.397, r"$z_{\mathrm{in}} - 4\ \mathrm{cm}$"),
     (0.063, 0.357, r"$z_{\mathrm{in}}$"),
     (0.073, 0.347, r"$z_{\mathrm{in}} + 1\ \mathrm{cm}$"),
-    (0.137, 0.287, r"$z_{\mathrm{in}} + 7\ \mathrm{cm}$"),
-    (0.207, 0.217, r"$z_{\mathrm{in}} + 14\ \mathrm{cm}$"),
+    (0.133, 0.287, r"$z_{\mathrm{in}} + 7\ \mathrm{cm}$"),
+    (0.203, 0.217, r"$z_{\mathrm{in}} + 14\ \mathrm{cm}$"),
 ]
-conditions = [{"label": "10 slm",
-                    "prefix_3d": "plt_3D_N2_10slm_", "base_step_3d": 45000, "step_size_3d": 500, "n_3d": 10,
-                    "prefix_2d": "plt_N2_10slm_600W_noharps_", "base_step_2d": 22000, "step_size_2d": 500, "n_2d": 5},
-]
-
-plots_config = {
-    "extsource_rhoh": {"log_scale": False},
-    "x_velocity": {"log_scale": False},
-    "y_velocity": {"log_scale": False},
-    "z_velocity": {"log_scale": False},
-    "radial_velocity": {"log_scale": False},
-    "azimuthal_velocity": {"log_scale": False},
-    "temp": {"log_scale": False},
-}
-ylabel_labels = {
-    "temp": r"$T_g\ [\mathrm{K}]$",
-    "azimuthal_velocity": r"$u_\theta\ [\mathrm{m/s}]$",
-    "y_velocity": r"$u_z\ [\mathrm{m/s}]$",
-    "x_velocity": r"$u_r\ [\mathrm{m/s}]$",
-    "radial_velocity": r"$u_r\ [\mathrm{m/s}]$",
-    "z_velocity": r"$u_z\ [\mathrm{m/s}]$",
-    "extsource_rhoh": r"$p_\mathrm{abs}\ [\mathrm{W/m^3}]$",
-}
-
-import os
-import numpy as np
-import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
-import yt
-
-dir_3d = "../../Exec/Production/3D_Microwave/outdir/"
-dir_2d = "../../Exec/Production/2DSwirlCase/outdir/"
-x_probe, y_probe = 0.0, 0.0
-x_center, y_center, r_min, r_max, n_r_points, r_power, dz_half = 0.0, 0.0, 0.0, 0.0135, 20, 1.4, 1e-3
-z_min, z_max, n_z_points, dx_half, dy_half = 0.05, 0.40, 256, 5e-4, 5e-4
-z_flip_offset = 0.420
-slice_pairs = [
-    (0.023, 0.397, r"$z_{\mathrm{in}} - 4\ \mathrm{cm}$"),
-    (0.063, 0.357, r"$z_{\mathrm{in}}$"),
-    (0.073, 0.347, r"$z_{\mathrm{in}} + 1\ \mathrm{cm}$"),
-    (0.137, 0.287, r"$z_{\mathrm{in}} + 7\ \mathrm{cm}$"),
-    (0.207, 0.217, r"$z_{\mathrm{in}} + 14\ \mathrm{cm}$"),
-]
-conditions = [
-    {"label": "10 slm", "prefix_3d": "plt_3D_N2_10slm_", "base_step_3d": 45000, "step_size_3d": 500, "n_3d": 10, "prefix_2d": "plt_N2_10slm_600W_noharps_", "base_step_2d": 22000, "step_size_2d": 500, "n_2d": 5},
+conditions = [#{"label": "20 slm",
+                    #"prefix_3d": "plt_3D_N2_10slm_power2D_", "base_step_3d": 94500, "step_size_3d": 500, "n_3d": 15,
+                    #"prefix_2d": "plt_N2_20slm_600W_noharps_", "base_step_2d": 130500, "step_size_2d": 500, "n_2d": 15},
+              {"label": "10 slm",
+                    "prefix_3d": "plt_3D_N2_10slm_c_power2D_", "base_step_3d": 15000, "step_size_3d": 500, "n_3d": 1,
+                    "prefix_2d": "plt_N2_10slm_600W_noharps_", "base_step_2d": 131500, "step_size_2d": 500, "n_2d": 15},
 ]
 plots_config = {
     "extsource_rhoh": {"log_scale": False},

@@ -33,9 +33,9 @@ amr.cfl             = 0.40
 # ------------------------- Plotting ----------------------------
 
 peleLM.base_output_prefix = outdir/
-amr.plot_file           = "plt_3D_N2_10slm_power2D_"
+amr.plot_file           = "plt_3D_N2_10slm_c_power2D_"
 amr.plot_int            = 500
-amr.check_file          = "chk_3D_N2_10slm_power2D_"
+amr.check_file          = "chk_3D_N2_10slm_c_power2D_"
 amr.check_int           = 500
 prob.plot_harps_file    = "outdir/plt_harps_N2_300_"
 prob.plot_harps_int     = 500
@@ -52,7 +52,7 @@ prob.P_mean         = 101325
 prob.T_mean         = 293.15    # 20 C
 prob.T_wall         = 293.15
 
-prob.tanflux_sccm   = 20000.0           
+prob.tanflux_sccm   = 10000.0           
 prob.perpflux_sccm  = 00000.0
 prob.x_O2_main      = 0.00
 prob.x_O2_quench    = 0.00

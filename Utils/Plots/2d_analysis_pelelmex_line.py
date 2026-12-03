@@ -3,12 +3,12 @@ import yt
 import numpy as np
 import matplotlib.pyplot as plt
 
-target_quantity = "y_velocity"
+target_quantity = "AngMom"  # Options: "AngMom", "ang_velocity", "temp", "x_velocity", "y_velocity", "z_velocity", "extsource_rhoh"
 plot_rz_map = True
 n_z_bins = 200
-base_dir = "../../Exec/Production/2DSwirlCase"
-series_config = {"base": "plt_N2_600W_no_harps_", "start": 50000, "step": -500}
-N_FILES = 20
+base_dir = "../../Exec/Production/2DSwirlCase/outdir"
+series_config = {"base": "plt_N2_10slm_600W_noharps_", "start": 131500, "step": -500}
+N_FILES = 2
 
 z_positions = [0.02, 0.06, 0.07, 0.13, 0.20]
 r_max = 0.0135
@@ -108,7 +108,7 @@ for q in quantities_to_process:
     ax.legend(loc="best", framealpha=0.8)
     ax.set_xlim(0, r_max)
     out_file = f"1d_{q}.png"
-    fig.savefig(out_file, dpi=300, bbox_inches="tight")
+    fig.savefig(f"analysis_outputs/{out_file}", dpi=300, bbox_inches="tight")
     print(f"Saved {out_file}")
     plt.close(fig)
 

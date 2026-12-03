@@ -56,6 +56,7 @@ struct MyProbParm : public ProbParmDefault
   #ifdef PELE_USE_MWSOLVER
 
   amrex::Real EM_t_start = 0.15;
+  int harps_every = 1;
   int plot_harps_int = 100;
   int harps_verbose = 1;
   bool flag_solve_EM = false;

@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=N2_10slm_600W_no-harps
+#SBATCH --job-name=N2_20slm_600W_no-harps
 #SBATCH --output=%x-%j.out
 #SBATCH --error=%x-%j.err
 #SBATCH --ntasks=8

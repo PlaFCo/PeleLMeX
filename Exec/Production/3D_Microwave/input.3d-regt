@@ -24,7 +24,7 @@ amr.max_grid_size_z = 32 32
 
 # -------------------------- Temporal --------------------------------
 
-amr.restart         = outdir/chk_N2_80000
+#amr.restart         = outdir/chk_3D_N2_10slm_04000
 amr.max_step        = 120000
 amr.dt_change_max   = 1.05
 amr.stop_time       = 2.00
@@ -33,11 +33,11 @@ amr.cfl             = 0.40
 # ------------------------- Plotting ----------------------------
 
 peleLM.base_output_prefix = outdir/
-amr.plot_file           = "plt_N2_"
+amr.plot_file           = "plt_N2_harps_every10_"
 amr.plot_int            = 500
-amr.check_file          = "chk_N2_"
+amr.check_file          = "chk_N2_harps_every10_"
 amr.check_int           = 500
-prob.plot_harps_file    = "outdir/plt_harps_N2_"
+prob.plot_harps_file    = "outdir/plt_harps_N2_harps_every10_"
 prob.plot_harps_int     = 500
 
 amr.plot_speciesState   = 1                  # Force adding state rhoYs to plot files
@@ -53,17 +53,18 @@ prob.T_mean         = 293.15    # 20 C
 prob.T_wall         = 293.15
 
 prob.tanflux_sccm   = 10000.0           
-prob.perpflux_sccm  = 10000.0
+prob.perpflux_sccm  = 00000.0
 prob.x_O2_main      = 0.00
 prob.x_O2_quench    = 1.00
 
 prob.power          = 600.0
+prob.harps_every    = 10
 prob.power_shape    = 1                 # Static Power Shape (0: uniform cylinder;  1: parabolic)
 prob.z_center_waveguide = 0.2735
 prob.power_radiusx  = 0.008
 prob.power_radiusy  = 0.008
 prob.power_radiusz  = 0.025
-prob.power_time     = 0.10
+prob.power_time     = 0.08
 
 prob.flag_solve_EM      = 1                 # Flag for calling Harps
 prob.normalize_power    = 1
@@ -89,7 +90,7 @@ eb2.cover_multiple_cuts = 1
 eb2.tanshift            = 0.002
 eb2.fillet_r            = 5.0e-4
 eb2.fillet_r_16         = 5.0e-4
-eb2.cyl_R               = 0.020
+eb2.cyl_R               = 0.013
 eb2.ztan                = -0.063
 eb2.rtan                = 0.001
 eb2.ntan                = 4

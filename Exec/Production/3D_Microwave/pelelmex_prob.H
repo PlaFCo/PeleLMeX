@@ -229,6 +229,7 @@ struct MyProbParm : public ProbParmDefault
 
   amrex::Real EM_t_start = 0.15;
   int plot_harps_int = 100;
+  int harps_every = 1;
   int harps_verbose = 1;
   bool flag_solve_EM = false;
   bool flag_optimize_reflector = false;

@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=3D_N2
+#SBATCH --job-name=3D_N2_every10
 #SBATCH --output=%x-%j.out
 #SBATCH --error=%x-%j.err
 #SBATCH --ntasks=32

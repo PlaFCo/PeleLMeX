@@ -14,7 +14,7 @@ cases_harps = {
     450: {"cfd": "plt_N2_10slm_450W_", "start_step": 60000, "n_steps": 17},
     600:  {"cfd": "outdir/plt_N2_10slm_600W_center_", "start_step": 106500, "n_steps": 22},
     800: {"cfd": "plt_N2_10slm_800W_", "start_step": 70000, "n_steps": 20},
-    1000: {"cfd": "outdir/plt_N2_10slm_1000W_center_", "start_step": 32000, "n_steps": 10},
+    1000: {"cfd": "outdir/plt_N2_10slm_1000W_center_", "start_step": 81000, "n_steps": 10},
     1250: {"cfd": "plt_N2_10slm_1250W_", "start_step": 80000, "n_steps": 23},
     1500: {"cfd": "plt_N2_10slm_1500W_", "start_step": 73500, "n_steps": 20}
 }
