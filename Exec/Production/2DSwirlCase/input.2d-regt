@@ -30,7 +30,8 @@ amr.max_step  = 150000
 amr.stop_time = 0.2
 
 amr.cfl = 0.5
-amr.cfl_swirl = 0.45     # Using 100 ignores this condition and this example breaks at 0.08s
+peleLM.swirl_implicit = 1
+amr.cfl_swirl = 0.45        # CFL for swirl viscosity if explicit
 
 #amr.max_dt = 2e-5
 #amr.fixed_dt = 1.5e-5
