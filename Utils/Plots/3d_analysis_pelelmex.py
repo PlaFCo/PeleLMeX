@@ -101,12 +101,12 @@ if __name__ == "__main__":
         plt_folders = get_all_plt_dirs(base_dir, "plt_3D_N2_10slm_*")
         plt_folders_harps = get_all_plt_dirs(base_dir, "plt_harps_N2_*")
     else:
-        base_step, step_size, n_folders = 43000, 500, 1
+        base_step, step_size, n_folders = 22500, 500, 1
         base_step_harps, step_size_harps, n_folders_harps = 2500, 500, 1
 
         steps = [base_step - i * step_size for i in range(n_folders)]
 
-        plt_folders = [f"{base_dir}/plt_N2_harps_every10_{step}" for step in steps]
+        plt_folders = [f"{base_dir}/plt_N2_reg_{step}" for step in steps]
         steps_harps = [base_step_harps - i * step_size_harps for i in range(n_folders_harps)]
         plt_folders_harps = [f"{base_dir}/plt_harps_N2_nouse{step}" for step in steps_harps]
 

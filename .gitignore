@@ -34,7 +34,8 @@ Exec/Production/2DSwirlCase/cfd
 # Other runs
 Exec/Production/2DSwirlCase/pelelmex_2d_run*
 Exec/Production/2DSwirlCase/input.2d-run*
-
+Exec/Production/3D_Microwave/input.3d-run*
+Exec/Production/3D_Microwave/pelelmex_3d_run*
 
 *.png
 *.pdf
@@ -43,3 +44,4 @@ Exec/Production/2DSwirlCase/input.2d-run*
 *.out
 *.err
 
+Utils/Plots/2d_harps_every_*

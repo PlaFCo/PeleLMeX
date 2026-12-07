@@ -3,11 +3,11 @@ import yt
 import numpy as np
 
 data_dir     = "../../Exec/Production/2DSwirlCase"
-cfd_prefix   = "outdir/plt_N2_10slm_600W_every5_0"
-harps_prefix = "plt_harps_N2_10slm_600W_every5_0"
+cfd_prefix   = "outdir/plt_N2_20slm_600W_sponge3_"
+harps_prefix = "outdir/plt_harps_N2_10slm_600W_nouse"
 
-start_step  = 3500     # last 
-step_stride = 100     # go backwards in steps of this size
+start_step  = 21000     # last 
+step_stride = 500     # go backwards in steps of this size
 n_datasets  = 5
 
 steps = [start_step - i * step_stride for i in range(n_datasets)]
@@ -25,7 +25,7 @@ cfd_plots_config = {
     #"Y(NO2)": {"log_scale": False, "fix_scale": False},
     #"Y(N2)": {"log_scale": False, "fix_scale": False},
     #"Y(O2)": {"log_scale": False, "fix_scale": False},
-    "density": {"log_scale": False, "fix_scale": False},
+    #"density": {"log_scale": False, "fix_scale": False},
     #"RhoRT": {"log_scale": False, "fix_scale": False},
     "ang_velocity": {"log_scale": False, "fix_scale": False},
 }
