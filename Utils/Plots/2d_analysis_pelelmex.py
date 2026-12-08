@@ -3,12 +3,12 @@ import yt
 import numpy as np
 
 data_dir     = "../../Exec/Production/2DSwirlCase"
-cfd_prefix   = "outdir/plt_N2_20slm_600W_sponge3_"
+cfd_prefix   = "outdir/plt_N2_10slm_600W_every5_"
 harps_prefix = "outdir/plt_harps_N2_10slm_600W_nouse"
 
-start_step  = 21000     # last 
-step_stride = 500     # go backwards in steps of this size
-n_datasets  = 5
+start_step  = 16200     # last 
+step_stride = 100     # go backwards in steps of this size
+n_datasets  = 10
 
 steps = [start_step - i * step_stride for i in range(n_datasets)]
 

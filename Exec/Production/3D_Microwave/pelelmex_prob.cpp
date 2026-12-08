@@ -255,6 +255,7 @@ void ProblemSpecificFunctions::modify_ext_sources(
   int stabilizing_runs = 10;  // Number of initial runs to stabilize the solution before using HARPS
   static int step_counter = 0;
   static int harps_counter = 0;
+  bool solve_harps_3D = 1;
 
   if (sdcIter == 0) step_counter++;
 
@@ -285,7 +286,7 @@ void ProblemSpecificFunctions::modify_ext_sources(
     if (sdcIter == 0) {
       harps_solve_this_step = (step_counter % harps_every == 0);
     }
-    solve_harps_now = harps_solve_this_step || !harps_cache_valid;
+    solve_harps_now = harps_solve_this_step || !harps_cache_valid || (harps_counter <= stabilizing_runs);
   }
 
   #endif
@@ -471,8 +472,16 @@ void ProblemSpecificFunctions::modify_ext_sources(
     double y_c = 0.056;
     double R_in = 0.0135;
     double a = 0.08636;
-    double L_z = 0.140;
-    double z_0 = z_center_waveguide + (L_z/2 - 0.02);
+
+    double L_z;
+    double z_0;
+    if (solve_harps_3D){
+      L_z = 0.120;
+      z_0 = z_center_waveguide + (L_z/2 - 0.01);
+    } else{
+      L_z = 0.140;
+      z_0 = z_center_waveguide + (L_z/2 - 0.02);
+    }
 
     static std::unique_ptr<amrex::MultiFab> E_field_mf;
     static std::unique_ptr<amrex::MultiFab> E_field_new_mf;
@@ -528,7 +537,7 @@ void ProblemSpecificFunctions::modify_ext_sources(
       amrex::MultiFab E_over_N_mf(ext_src->boxArray(), ext_src->DistributionMap(), 1, 0);
       amrex::MultiFab ne_mf(ext_src->boxArray(), ext_src->DistributionMap(), 1, 0);
       amrex::MultiFab E_field_plot_mf(ext_src->boxArray(), ext_src->DistributionMap(), 1, 0);
-      Te_mf.setVal(300.0); E_over_N_mf.setVal(1.0); ne_mf.setVal(1e11); E_field_plot_mf.setVal(500.0);
+      Te_mf.setVal(300.0); E_over_N_mf.setVal(0.5); ne_mf.setVal(1e11); E_field_plot_mf.setVal(500.0);
 
       auto Te_arr = ((step_counter % prob_parm_d->plot_harps_int == 0) && (sdcIter == 0)) ? Te_mf.arrays() : amrex::MultiArray4<amrex::Real>();
       auto E_over_N_arr = ((step_counter % prob_parm_d->plot_harps_int == 0) && (sdcIter == 0)) ? E_over_N_mf.arrays() : amrex::MultiArray4<amrex::Real>();
@@ -593,7 +602,7 @@ void ProblemSpecificFunctions::modify_ext_sources(
           n_e_N = sqrt(n_N_mid*pow(2*pi*m_e*k_B*Te_mid/h_planck/h_planck,1.5)*exp(-E_ion_N/(k_B*Te_mid)));
           n_e_O = sqrt(n_O_mid*pow(2*pi*m_e*k_B*Te_mid/h_planck/h_planck,1.5)*exp(-E_ion_O/(k_B*Te_mid)));
 
-          amrex::Real ne_saha = sqrt(n_e_O2*n_e_O2 + n_e_N2*n_e_N2 + n_e_NO*n_e_NO + n_e_N*n_e_N + n_e_O*n_e_O); //*(1/(1 + pow((Te_mid/Tg_mid - 1)/(1.8 - 1), 4)));  // Non equilibrium correction factor
+          amrex::Real ne_saha = sqrt(n_e_O2*n_e_O2 + n_e_N2*n_e_N2 + n_e_NO*n_e_NO + n_e_N*n_e_N + n_e_O*n_e_O)*(1/(1 + pow((Te_mid/Tg_mid - 1)/(1.8 - 1), 4)));  // Non equilibrium correction factor
           
           amrex::Real ne_old = n_e_old_arr[box_no](i,j,k);
           amrex::Real ne_new = ne_old*pow(ne_saha / ne_old, alpha_under_relaxation); // Under relaxation
@@ -685,117 +694,226 @@ void ProblemSpecificFunctions::modify_ext_sources(
         PetscInitialize(&fake_argc, &p_fake_argv, NULL, NULL);
       }
 
-      static std::vector<double> y, z;
-      static bool grid_initialized = false;
-      if (!grid_initialized) {
-        create_grid("input/2D_YZ_3D_CFD.in", y, z);
-        grid_initialized = true;
-      }
+      ////////////////////
+      // WIP 3D HARPS
+      ////////////////////
 
-      std::pair<double, double> plasma_center = interpolate_xyz_to_yz(y, z, plasma_locations, plasma_ne, plasma_mu_re, plasma_mu_im,
+      static std::vector<double> x, y, z;
+      static bool grid_initialized = false;
+
+      if (solve_harps_3D) {
+        if (!grid_initialized) {
+          create_grid_3d("input/3D_CFD.in", x, y, z);
+          grid_initialized = true;
+        }
+        const double x_c = 0.5 * (x.front() + x.back());
+
+        // No reflector optimisation or plasma centre needed in 3D
+        interpolate_xyz_to_xyz(x, y, z, plasma_locations, plasma_ne, plasma_mu_re, plasma_mu_im,
+                               amrex_n_e, amrex_mu_re, amrex_mu_im, Nx, Ny, Nz, prob_lo, dx,
+                               x_c, y_c, R_in, z_0);
+
+        run_harps("input/3D_CFD.in", plasma_locations, plasma_ne, plasma_mu_re, plasma_mu_im,
+                  1e6, plasma_pabs, plasma_efield, prob_parm_d->harps_verbose);
+
+        // The sampling below needs one value per HARPS grid point
+        const size_t n_harps = x.size() * y.size() * z.size();
+        AMREX_ALWAYS_ASSERT(plasma_pabs.size() == n_harps);
+        AMREX_ALWAYS_ASSERT(plasma_efield.size() == n_harps);
+
+        static amrex::Gpu::DeviceVector<double> d_x, d_y, d_z, d_pabs, d_efield;
+        d_x.resize(x.size());
+        d_y.resize(y.size());
+        d_z.resize(z.size());
+        d_pabs.resize(plasma_pabs.size());
+        d_efield.resize(plasma_efield.size());
+
+        amrex::Gpu::copy(amrex::Gpu::hostToDevice, x.begin(), x.end(), d_x.begin());
+        amrex::Gpu::copy(amrex::Gpu::hostToDevice, y.begin(), y.end(), d_y.begin());
+        amrex::Gpu::copy(amrex::Gpu::hostToDevice, z.begin(), z.end(), d_z.begin());
+        amrex::Gpu::copy(amrex::Gpu::hostToDevice, plasma_pabs.begin(), plasma_pabs.end(), d_pabs.begin());
+        amrex::Gpu::copy(amrex::Gpu::hostToDevice, plasma_efield.begin(), plasma_efield.end(), d_efield.begin());
+
+        const double* x_ptr     = d_x.data();
+        const double* y_ptr     = d_y.data();
+        const double* z_ptr     = d_z.data();
+        const double* pabs_ptr  = d_pabs.data();
+        const double* field_ptr = d_efield.data();
+
+        E_field_new_a = E_field_new_mf->arrays();
+
+        const int Nx_harps = static_cast<int>(x.size());
+        const int Ny_harps = static_cast<int>(y.size());
+        const int Nz_harps = static_cast<int>(z.size());
+
+        // Plain scalars so the device lambda never dereferences a host pointer
+        const double xlo = prob_lo[0], ylo = prob_lo[1], zlo = prob_lo[2];
+        const double hx = dx[0], hy = dx[1], hz = dx[2];
+        const double x_axis = xlo + 0.5 * Nx * hx;
+        const double y_axis = ylo + 0.5 * Ny * hy;
+
+        const bool use_harps_pabs = (harps_counter > stabilizing_runs);
+        auto pabs_cache_a         = pabs_cache_mf->arrays();
+
+        amrex::ParallelFor(*ext_src, [=] AMREX_GPU_DEVICE (int box_no, int i, int j, int k) noexcept {
+          // Cell centre relative to the tube axis
+          const double xr = xlo + (i + 0.5) * hx - x_axis;
+          const double yr = ylo + (j + 0.5) * hy - y_axis;
+          const double zc = zlo + (k + 0.5) * hz;
+
+          const bool inside_r = (std::sqrt(xr*xr + yr*yr) <= R_in);
+          const bool inside_z = (zc < z_0 && zc > z_0 - L_z);
+
+          if (inside_r && inside_z) {
+            const double x_t = x_c + xr;
+            const double y_t = y_c + yr;
+            const double z_t = z_0 - zc;
+
+            const int l0 = amrex::Clamp(find_nonuniform_index(x_ptr, Nx_harps, x_t), 0, Nx_harps - 2);
+            const int m0 = amrex::Clamp(find_nonuniform_index(y_ptr, Ny_harps, y_t), 0, Ny_harps - 2);
+            const int n0 = amrex::Clamp(find_nonuniform_index(z_ptr, Nz_harps, z_t), 0, Nz_harps - 2);
+
+            const double wx = amrex::Clamp((x_t - x_ptr[l0]) / (x_ptr[l0+1] - x_ptr[l0]), 0.0, 1.0);
+            const double wy = amrex::Clamp((y_t - y_ptr[m0]) / (y_ptr[m0+1] - y_ptr[m0]), 0.0, 1.0);
+            const double wz = amrex::Clamp((z_t - z_ptr[n0]) / (z_ptr[n0+1] - z_ptr[n0]), 0.0, 1.0);
+
+            double pabs = 0.0, field = 0.0;
+            for (int c = 0; c < 8; ++c) {
+              const int dl = c & 1, dm = (c >> 1) & 1, dn = (c >> 2) & 1;
+              const double w = (dl ? wx : 1.0 - wx)
+                             * (dm ? wy : 1.0 - wy)
+                             * (dn ? wz : 1.0 - wz);
+              // CHECK: x slowest, z fastest (extends your 2D m*Nz + n)
+              const int id = ((l0 + dl) * Ny_harps + (m0 + dm)) * Nz_harps + (n0 + dn);
+              pabs  += w * pabs_ptr[id];
+              field += w * field_ptr[id];
+            }
+
+            pabs_cache_a[box_no](i, j, k) = pabs;
+            if (use_harps_pabs) {
+              ext_src_rhoh_a[box_no](i, j, k, RHOH) = pabs;
+            }
+            E_field_raw_a[box_no](i, j, k) = field;
+          } else {
+            pabs_cache_a[box_no](i, j, k) = 0.0;
+            ext_src_rhoh_a[box_no](i, j, k, RHOH) = 0.0;
+            E_field_raw_a[box_no](i, j, k) = 0.0;
+          }
+        });
+      } else {
+        if (!grid_initialized) {
+          create_grid("input/2D_YZ_3D_CFD.in", y, z);
+          grid_initialized = true;
+        }
+
+        std::pair<double, double> plasma_center = interpolate_xyz_to_yz(y, z, plasma_locations, plasma_ne, plasma_mu_re, plasma_mu_im,
                                                   amrex_n_e, amrex_mu_re, amrex_mu_im, Nx, Ny, Nz, prob_lo, dx, y_c, R_in, z_0, a);   
 
-      if (should_optimize_reflector) y_reflector = optimizeReflectorPosition("input/2D_YZ_3D_CFD.in", plasma_locations, plasma_ne, plasma_mu_re, plasma_mu_im, 0.08, 0.16, plasma_pabs, plasma_efield, 12, 5e-4, prob_parm_d->harps_verbose);
+        if (should_optimize_reflector) y_reflector = optimizeReflectorPosition("input/2D_YZ_3D_CFD.in", plasma_locations, plasma_ne, plasma_mu_re, plasma_mu_im, 0.08, 0.16, plasma_pabs, plasma_efield, 12, 5e-4, prob_parm_d->harps_verbose);
 
-      run_harps("input/2D_YZ_3D_CFD.in", plasma_locations, plasma_ne, plasma_mu_re, plasma_mu_im, y_reflector, plasma_pabs, plasma_efield, prob_parm_d->harps_verbose);
-      
-      if(prob_parm_d->harps_verbose > 0){
-        amrex::Print() << "Plasma center = (" << plasma_center.first << ", " << plasma_center.second << ")\n";
+        run_harps("input/2D_YZ_3D_CFD.in", plasma_locations, plasma_ne, plasma_mu_re, plasma_mu_im, y_reflector, plasma_pabs, plasma_efield, prob_parm_d->harps_verbose);
+        
+        if(prob_parm_d->harps_verbose > 0){
+          amrex::Print() << "Plasma center = (" << plasma_center.first << ", " << plasma_center.second << ")\n";
+        }
+
+        // Allocate DeviceVectors with the explicit sizes needed
+        static amrex::Gpu::DeviceVector<double> d_y;
+        static amrex::Gpu::DeviceVector<double> d_z;
+        static amrex::Gpu::DeviceVector<double> d_pabs;
+        static amrex::Gpu::DeviceVector<double> d_efield;
+
+        d_y.resize(y.size());
+        d_z.resize(z.size());
+        d_pabs.resize(plasma_pabs.size());
+        d_efield.resize(plasma_efield.size());
+
+        amrex::Gpu::copy(amrex::Gpu::hostToDevice, y.begin(), y.end(), d_y.begin());
+        amrex::Gpu::copy(amrex::Gpu::hostToDevice, z.begin(), z.end(), d_z.begin());
+        amrex::Gpu::copy(amrex::Gpu::hostToDevice, plasma_pabs.begin(), plasma_pabs.end(), d_pabs.begin());
+        amrex::Gpu::copy(amrex::Gpu::hostToDevice, plasma_efield.begin(), plasma_efield.end(), d_efield.begin());
+
+        const double* y_ptr    = d_y.data();
+        const double* z_ptr    = d_z.data();
+        const double* pabs_ptr = d_pabs.data();
+        const double* field_ptr = d_efield.data();
+        
+        E_field_new_a = E_field_new_mf->arrays();
+
+        int Ny_harps = static_cast<int>(y.size());
+        int Nz_harps = static_cast<int>(z.size());
+
+        const bool use_harps_pabs = (harps_counter > stabilizing_runs);
+        auto pabs_cache_a         = pabs_cache_mf->arrays();
+        
+        amrex::ParallelFor(*ext_src, [=] AMREX_GPU_DEVICE (int box_no, int i, int j, int k) noexcept {
+          amrex::Real x = (static_cast<amrex::Real>(i) - ic[0]) * dx[0];
+          amrex::Real y = (static_cast<amrex::Real>(j) - ic[1]) * dx[1];
+          amrex::Real z = prob_lo[2] + (static_cast<amrex::Real>(k) + 0.5)*dx[2];
+          amrex::Real r = std::sqrt(x*x + y*y);
+
+          amrex::Real x_plasma = (static_cast<amrex::Real>(i) - ic[0]) * dx[0] - plasma_center.first;
+          amrex::Real y_plasma = (static_cast<amrex::Real>(j) - ic[1]) * dx[1] - plasma_center.second;
+          amrex::Real r_plasma = std::sqrt(x_plasma*x_plasma + y_plasma*y_plasma);
+
+          bool inside_r = (r <= R_in);
+          bool inside_z = (z < z_0 && z > z_0 - L_z);
+
+          if (inside_r && inside_z) {
+            double theta = std::atan2(y_plasma, x_plasma);
+
+            double w_right = 0.5*(1.0 + std::sin(theta));
+            double w_left  = 1.0 - w_right;
+
+            double y_left   = y_c + plasma_center.second - r_plasma;
+            double y_right  = y_c + plasma_center.second + r_plasma;
+            double z_target = z_0 - z;
+
+            auto sample_2d = [=] AMREX_GPU_DEVICE (double y_t, double z_t, const double* ptr) {
+              int m0 = amrex::Clamp(find_nonuniform_index(y_ptr, Ny_harps, y_t), 0, Ny_harps - 2);
+              int n0 = amrex::Clamp(find_nonuniform_index(z_ptr, Nz_harps, z_t), 0, Nz_harps - 2);
+              double y0 = y_ptr[m0], y1 = y_ptr[m0 + 1];
+              double z0 = z_ptr[n0], z1 = z_ptr[n0 + 1];
+              double dy = amrex::Clamp((y_t - y0) / (y1 - y0), 0.0, 1.0);
+              double dz = amrex::Clamp((z_t - z0) / (z1 - z0), 0.0, 1.0);
+              double v00 = ptr[m0*Nz_harps + n0];
+              double v10 = ptr[(m0 + 1)*Nz_harps + n0];
+              double v01 = ptr[m0*Nz_harps + (n0 + 1)];
+              double v11 = ptr[(m0 + 1)*Nz_harps + (n0 + 1)];
+              return (1.0 - dy)*(1.0 - dz)*v00 + dy*(1.0 - dz)*v10 + (1.0 - dy)*dz*v01 + dy*dz*v11;
+            };
+            double pabs_left   = sample_2d(y_left,  z_target, pabs_ptr);
+            double pabs_right  = sample_2d(y_right, z_target, pabs_ptr);
+            double field_left  = sample_2d(y_left,  z_target, field_ptr);
+            double field_right = sample_2d(y_right, z_target, field_ptr);
+
+            constexpr double e_charge = 1.60217663e-19;
+            double sigma = e_charge * n_e_arr[box_no](i, j, k) * mu_re_arr[box_no](i, j, k);
+
+            const double pabs_avg = w_right*pabs_right + w_left*pabs_left;
+            pabs_cache_a[box_no](i, j, k) = pabs_avg;
+
+            if (use_harps_pabs) {
+              // ext_src_rhoh_a[box_no](i, j, k, RHOH) = sigma * (w_right*field_right*field_right + w_left*field_left*field_left);
+              ext_src_rhoh_a[box_no](i, j, k, RHOH) = pabs_avg;
+            }
+            E_field_raw_a[box_no](i, j, k) = w_right*field_right + w_left*field_left;
+          } else {
+            pabs_cache_a[box_no](i, j, k) = 0.0; 
+            ext_src_rhoh_a[box_no](i, j, k, RHOH) = 0.0;
+          }
+        });
+
+        if(prob_parm_d->harps_verbose > 0){
+          std::pair<double, double> pabs_center = calculate_plasma_center(*ext_src, RHOH, Nx, Ny, ic, dx);
+          amrex::Print() << "p_abs center = (" << pabs_center.first << ", " << pabs_center.second << ")\n";
+        }
       }
 
-      // Allocate DeviceVectors with the explicit sizes needed
-      static amrex::Gpu::DeviceVector<double> d_y;
-      static amrex::Gpu::DeviceVector<double> d_z;
-      static amrex::Gpu::DeviceVector<double> d_pabs;
-      static amrex::Gpu::DeviceVector<double> d_efield;
 
-      d_y.resize(y.size());
-      d_z.resize(z.size());
-      d_pabs.resize(plasma_pabs.size());
-      d_efield.resize(plasma_efield.size());
-
-      amrex::Gpu::copy(amrex::Gpu::hostToDevice, y.begin(), y.end(), d_y.begin());
-      amrex::Gpu::copy(amrex::Gpu::hostToDevice, z.begin(), z.end(), d_z.begin());
-      amrex::Gpu::copy(amrex::Gpu::hostToDevice, plasma_pabs.begin(), plasma_pabs.end(), d_pabs.begin());
-      amrex::Gpu::copy(amrex::Gpu::hostToDevice, plasma_efield.begin(), plasma_efield.end(), d_efield.begin());
-
-      const double* y_ptr    = d_y.data();
-      const double* z_ptr    = d_z.data();
-      const double* pabs_ptr = d_pabs.data();
-      const double* field_ptr = d_efield.data();
-      
-      E_field_new_a = E_field_new_mf->arrays();
-
-      int Ny_harps = static_cast<int>(y.size());
-      int Nz_harps = static_cast<int>(z.size());
-
-      const bool use_harps_pabs = (harps_counter > stabilizing_runs);
-      auto pabs_cache_a         = pabs_cache_mf->arrays();
-      
-      amrex::ParallelFor(*ext_src, [=] AMREX_GPU_DEVICE (int box_no, int i, int j, int k) noexcept {
-        amrex::Real x = (static_cast<amrex::Real>(i) - ic[0]) * dx[0];
-        amrex::Real y = (static_cast<amrex::Real>(j) - ic[1]) * dx[1];
-        amrex::Real z = prob_lo[2] + (static_cast<amrex::Real>(k) + 0.5)*dx[2];
-        amrex::Real r = std::sqrt(x*x + y*y);
-
-        amrex::Real x_plasma = (static_cast<amrex::Real>(i) - ic[0]) * dx[0] - plasma_center.first;
-        amrex::Real y_plasma = (static_cast<amrex::Real>(j) - ic[1]) * dx[1] - plasma_center.second;
-        amrex::Real r_plasma = std::sqrt(x_plasma*x_plasma + y_plasma*y_plasma);
-
-        bool inside_r = (r <= R_in);
-        bool inside_z = (z < z_0 && z > z_0 - L_z);
-
-        if (inside_r && inside_z) {
-          double theta = std::atan2(y_plasma, x_plasma);
-
-          double w_right = 0.5*(1.0 + std::sin(theta));
-          double w_left  = 1.0 - w_right;
-
-          double y_left   = y_c + plasma_center.second - r_plasma;
-          double y_right  = y_c + plasma_center.second + r_plasma;
-          double z_target = z_0 - z;
-
-          auto sample_2d = [=] AMREX_GPU_DEVICE (double y_t, double z_t, const double* ptr) {
-            int m0 = amrex::Clamp(find_nonuniform_index(y_ptr, Ny_harps, y_t), 0, Ny_harps - 2);
-            int n0 = amrex::Clamp(find_nonuniform_index(z_ptr, Nz_harps, z_t), 0, Nz_harps - 2);
-            double y0 = y_ptr[m0], y1 = y_ptr[m0 + 1];
-            double z0 = z_ptr[n0], z1 = z_ptr[n0 + 1];
-            double dy = amrex::Clamp((y_t - y0) / (y1 - y0), 0.0, 1.0);
-            double dz = amrex::Clamp((z_t - z0) / (z1 - z0), 0.0, 1.0);
-            double v00 = ptr[m0*Nz_harps + n0];
-            double v10 = ptr[(m0 + 1)*Nz_harps + n0];
-            double v01 = ptr[m0*Nz_harps + (n0 + 1)];
-            double v11 = ptr[(m0 + 1)*Nz_harps + (n0 + 1)];
-            return (1.0 - dy)*(1.0 - dz)*v00 + dy*(1.0 - dz)*v10 + (1.0 - dy)*dz*v01 + dy*dz*v11;
-          };
-          double pabs_left   = sample_2d(y_left,  z_target, pabs_ptr);
-          double pabs_right  = sample_2d(y_right, z_target, pabs_ptr);
-          double field_left  = sample_2d(y_left,  z_target, field_ptr);
-          double field_right = sample_2d(y_right, z_target, field_ptr);
-
-          constexpr double e_charge = 1.60217663e-19;
-          double sigma = e_charge * n_e_arr[box_no](i, j, k) * mu_re_arr[box_no](i, j, k);
-
-          const double pabs_avg = w_right*pabs_right + w_left*pabs_left;
-          pabs_cache_a[box_no](i, j, k) = pabs_avg;
-
-          if (use_harps_pabs) {
-            // ext_src_rhoh_a[box_no](i, j, k, RHOH) = sigma * (w_right*field_right*field_right + w_left*field_left*field_left);
-            ext_src_rhoh_a[box_no](i, j, k, RHOH) = pabs_avg;
-          }
-          E_field_raw_a[box_no](i, j, k) = w_right*field_right + w_left*field_left;
-        } else {
-          pabs_cache_a[box_no](i, j, k) = 0.0; 
-          ext_src_rhoh_a[box_no](i, j, k, RHOH) = 0.0;
-        }
-      });
+      ////////////////////
 
       harps_cache_valid = true;
-
-      if(prob_parm_d->harps_verbose > 0){
-        std::pair<double, double> pabs_center = calculate_plasma_center(*ext_src, RHOH, Nx, Ny, ic, dx);
-        amrex::Print() << "p_abs center = (" << pabs_center.first << ", " << pabs_center.second << ")\n";
-      }
 
     } else if (harps_counter > stabilizing_runs) {
       auto pabs_cache_a = pabs_cache_mf->arrays();

@@ -27,6 +27,22 @@ void create_grid(const std::string& config_file_path, std::vector<double>& y, st
         return;
 }
 
+void create_grid_3d(const std::string& config_file_path, std::vector<double>& x, std::vector<double>& y, std::vector<double>& z){
+        ConfigParser parser;
+        HARPSConfig config;
+        config = parser.parseFile(harps_dir + config_file_path);
+
+        std::unique_ptr<CoordinateSystem> Grid;
+        Grid = std::make_unique<CartesianCoordinateSystem>(config.n_x, config.n_y, config.n_z, config.lengthX, config.lengthY, config.lengthZ);
+        bool non_uniform_grid = Grid->createNonUniformGrid(config.refinementFactor_x, config.refinementFactor_y, config.refinementFactor_z, 
+                            config.x_BL, config.x_BR, config.x_RL, config.x_RR, config.y_BL, config.y_BR, config.y_RL, config.y_RR,
+                            config.z_BL, config.z_BR, config.z_RL, config.z_RR, config.x_grid, config.y_grid, config.z_grid);
+
+        x = Grid->x; y = Grid->y; z = Grid->z;
+
+        return;
+}
+
 
 double run_harps(const std::string& config_file_path, std::vector<std::tuple<int, int, int>> plasma_locations,
             std::vector<double> plasma_ne, std::vector<double> plasma_mu_re, std::vector<double> plasma_mu_im, double y_reflector,
@@ -718,6 +734,66 @@ std::pair<double, double> interpolate_xyz_to_yz(
     const double x_center = (sum_cond > 0.0) ? (sum_x_cond / sum_cond) : 0.0;
     const double y_center = (sum_cond > 0.0) ? (sum_y_cond / sum_cond) : 0.0;
     return {x_center, y_center};
+}
+
+void interpolate_xyz_to_xyz(const std::vector<double>& x, const std::vector<double>& y, const std::vector<double>& z,
+    std::vector<std::tuple<int, int, int>>& plasma_locations,
+    std::vector<double>& plasma_ne, std::vector<double>& plasma_mu_re, std::vector<double>& plasma_mu_im,
+    const std::vector<double>& amrex_n_e, const std::vector<double>& amrex_mu_re, const std::vector<double>& amrex_mu_im,
+    int Nx, int Ny, int Nz, const double* prob_lo, const double* dx,
+    double x_c, double y_c, double R_in, double z_0)
+{
+    plasma_locations.clear();
+    plasma_ne.clear();
+    plasma_mu_re.clear();
+    plasma_mu_im.clear();
+
+    const double x_axis = prob_lo[0] + 0.5 * Nx * dx[0];
+    const double y_axis = prob_lo[1] + 0.5 * Ny * dx[1];
+
+    auto idx = [&](int i, int j, int k) {
+        return i + static_cast<size_t>(Nx) * (j + static_cast<size_t>(Ny) * k);
+    };
+
+    // Lower cell-centre index and linear weight along one direction
+    auto stencil = [](double pos, double lo, double h, int N) {
+        const double f = (pos - lo) / h - 0.5;
+        const int i0 = std::clamp(static_cast<int>(std::floor(f)), 0, N - 2);
+        return std::make_pair(i0, std::clamp(f - i0, 0.0, 1.0));
+    };
+
+    for (size_t l = 0; l < x.size(); ++l) {
+        const double xr = x[l] - x_c;
+        const auto [i0, wx] = stencil(x_axis + xr, prob_lo[0], dx[0], Nx);
+
+        for (size_t m = 0; m < y.size(); ++m) {
+            const double yr = y[m] - y_c;
+            if (xr * xr + yr * yr > R_in * R_in) continue; // outside the tube
+            const auto [j0, wy] = stencil(y_axis + yr, prob_lo[1], dx[1], Ny);
+
+            for (size_t n = 0; n < z.size(); ++n) {
+                const auto [k0, wz] = stencil(z_0 - z[n], prob_lo[2], dx[2], Nz);
+
+                double ne = 0.0, nmu_re = 0.0, nmu_im = 0.0;
+                for (int c = 0; c < 8; ++c) {
+                    const int di = c & 1, dj = (c >> 1) & 1, dk = (c >> 2) & 1;
+                    const double w = (di ? wx : 1.0 - wx)
+                                   * (dj ? wy : 1.0 - wy)
+                                   * (dk ? wz : 1.0 - wz);
+                    const size_t id = idx(i0 + di, j0 + dj, k0 + dk);
+                    ne     += w * amrex_n_e[id];
+                    nmu_re += w * amrex_n_e[id] * amrex_mu_re[id];
+                    nmu_im += w * amrex_n_e[id] * amrex_mu_im[id];
+                }
+
+                plasma_locations.emplace_back(static_cast<int>(l), static_cast<int>(m), static_cast<int>(n));
+                plasma_ne.push_back(ne);
+                // density-weighted mobility, so n_e * mu (conductivity) is interpolated linearly
+                plasma_mu_re.push_back(ne > 0.0 ? nmu_re / ne : 0.0);
+                plasma_mu_im.push_back(ne > 0.0 ? nmu_im / ne : 0.0);
+            }
+        }
+    }
 }
 
 std::pair<double, double> calculate_plasma_center(const amrex::MultiFab& ext_src,

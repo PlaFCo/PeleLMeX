@@ -30,6 +30,11 @@ amr.dt_change_max   = 1.05
 amr.stop_time       = 1.00
 amr.cfl             = 0.40
 
+#amr.initDataPlt         = plt_N2_reg_138000
+#peleLM.initDataPlt_patch_flow_variables = true
+#peleLM.initDataPlt_specname_map = Y(N2) X X Y(O2) X X X X X X
+#peleLM.initDataPlt_reset_time = 1
+
 # ------------------------- Plotting ----------------------------
 
 peleLM.base_output_prefix = outdir/
