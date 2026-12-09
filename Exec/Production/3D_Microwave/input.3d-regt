@@ -72,6 +72,8 @@ prob.power_time     = 0.08
 
 prob.flag_solve_EM      = 1                 # Flag for calling Harps
 prob.harps_every        = 10
+prob.solve_harps_3D     = 0
+prob.rotated_waveguide  = 0
 prob.normalize_power    = 1
 prob.EM_t_start         = 0.5
 prob.harps_verbose      = 1

@@ -42,6 +42,8 @@ PeleLM::readProbParm()
   pp.query("harps_verbose", PeleLM::prob_parm->harps_verbose);
   pp.query("normalize_power", PeleLM::prob_parm->normalize_power);
   pp.query("harps_verbose", PeleLM::prob_parm->harps_verbose);
+  pp.query("solve_harps_3D", PeleLM::prob_parm->solve_harps_3D);
+  pp.query("rotated_waveguide", PeleLM::prob_parm->rotated_waveguide);
 
   std::string plot_harps_file_str; 
   pp.query("plot_harps_file", plot_harps_file_str); std::strncpy(prob_parm->plot_harps_file.data(), plot_harps_file_str.c_str(), 64); prob_parm->plot_harps_file[63] = '\0'; // Ensure null-termination
@@ -256,6 +258,7 @@ void ProblemSpecificFunctions::modify_ext_sources(
   static int step_counter = 0;
   static int harps_counter = 0;
   bool solve_harps_3D = 1;
+  bool rotated_waveguide = 1;
 
   if (sdcIter == 0) step_counter++;
 
@@ -476,11 +479,19 @@ void ProblemSpecificFunctions::modify_ext_sources(
     double L_z;
     double z_0;
     if (solve_harps_3D){
-      L_z = 0.120;
-      z_0 = z_center_waveguide + (L_z/2 - 0.01);
+      if(rotated_waveguide){
+        L_z = 0.140;
+        z_0 = z_center_waveguide + (L_z/2 - 0.00);
+      } else{
+        L_z = 0.120;
+        z_0 = z_center_waveguide + (L_z/2 - 0.01);
+      }
     } else{
       L_z = 0.140;
       z_0 = z_center_waveguide + (L_z/2 - 0.02);
+      if(rotated_waveguide){
+        amrex::Print() << "HARPS 2D: Rotated waveguide not supported for 2D HARPS" << std::endl;
+      }
     }
 
     static std::unique_ptr<amrex::MultiFab> E_field_mf;
@@ -694,17 +705,21 @@ void ProblemSpecificFunctions::modify_ext_sources(
         PetscInitialize(&fake_argc, &p_fake_argv, NULL, NULL);
       }
 
-      ////////////////////
-      // WIP 3D HARPS
-      ////////////////////
 
       static std::vector<double> x, y, z;
       static bool grid_initialized = false;
 
       if (solve_harps_3D) {
-        if (!grid_initialized) {
-          create_grid_3d("input/3D_CFD.in", x, y, z);
-          grid_initialized = true;
+        if(rotated_waveguide){
+          if (!grid_initialized) {
+            create_grid_3d("input/3D_CFD_RW.in", x, y, z);
+            grid_initialized = true;
+          }
+        }else{
+          if (!grid_initialized) {
+            create_grid_3d("input/3D_CFD.in", x, y, z);
+            grid_initialized = true;
+          }
         }
         const double x_c = 0.5 * (x.front() + x.back());
 
@@ -712,9 +727,14 @@ void ProblemSpecificFunctions::modify_ext_sources(
         interpolate_xyz_to_xyz(x, y, z, plasma_locations, plasma_ne, plasma_mu_re, plasma_mu_im,
                                amrex_n_e, amrex_mu_re, amrex_mu_im, Nx, Ny, Nz, prob_lo, dx,
                                x_c, y_c, R_in, z_0);
-
-        run_harps("input/3D_CFD.in", plasma_locations, plasma_ne, plasma_mu_re, plasma_mu_im,
+        
+        if(rotated_waveguide){
+          run_harps("input/3D_CFD_RW.in", plasma_locations, plasma_ne, plasma_mu_re, plasma_mu_im,
                   1e6, plasma_pabs, plasma_efield, prob_parm_d->harps_verbose);
+        }else{
+          run_harps("input/3D_CFD.in", plasma_locations, plasma_ne, plasma_mu_re, plasma_mu_im,
+                  1e6, plasma_pabs, plasma_efield, prob_parm_d->harps_verbose);
+        }
 
         // The sampling below needs one value per HARPS grid point
         const size_t n_harps = x.size() * y.size() * z.size();
@@ -909,9 +929,6 @@ void ProblemSpecificFunctions::modify_ext_sources(
           amrex::Print() << "p_abs center = (" << pabs_center.first << ", " << pabs_center.second << ")\n";
         }
       }
-
-
-      ////////////////////
 
       harps_cache_valid = true;
 

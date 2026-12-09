@@ -235,6 +235,8 @@ struct MyProbParm : public ProbParmDefault
   bool flag_solve_EM = false;
   bool flag_optimize_reflector = false;
   bool normalize_power = true;
+  bool solve_harps_3D = false;
+  bool rotated_waveguide = false;
   amrex::GpuArray<char, 64> plot_harps_file = {"plt_harps"};
 
   #endif
