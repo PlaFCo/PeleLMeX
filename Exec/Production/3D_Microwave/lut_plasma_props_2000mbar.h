@@ -1,9 +1,11 @@
-#ifndef LUT_PLASMA_PROPS_H
-#define LUT_PLASMA_PROPS_H
+#ifndef LUT_PLASMA_PROPS_2000MBAR_H
+#define LUT_PLASMA_PROPS_2000MBAR_H
 
 #include <vector>
 #include <algorithm>
 #include <cmath>
+
+namespace lut_2000mbar {
 
 struct PlasmaProperties {
     double te;
@@ -71,5 +73,7 @@ public:
     double eval_mobi_imag(double EN_Td, double Tg_K) const { return eval(EN_Td, Tg_K).mobi_imag; }
     double eval_mobi_real(double EN_Td, double Tg_K) const { return eval(EN_Td, Tg_K).mobi_real; }
 };
+
+}
 
 #endif

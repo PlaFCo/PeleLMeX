@@ -5,7 +5,9 @@
 
 #ifdef PELE_USE_MWSOLVER
 
-#include "lut_plasma_props.h"
+#include "lut_plasma_props_1atm.h"
+#include "lut_plasma_props_600mbar.h"
+#include "lut_plasma_props_2000mbar.h"
 
 #endif
 
@@ -307,7 +309,10 @@ void ProblemSpecificFunctions::modify_ext_sources(
       amrex::Real m_e = 9.10938356e-31;           // kg
       amrex::Real atomic_mass_unit = 1.66053906660e-27; // kg
       
-      PlasmaLookupTable lut;
+      static const lut_1atm::PlasmaLookupTable lut_1atm_tbl;
+      static const lut_600mbar::PlasmaLookupTable lut_600mbar_tbl;
+      static const lut_2000mbar::PlasmaLookupTable lut_2000mbar_tbl;
+      
       amrex::Real alpha_under_relaxation = 0.5;
 
       amrex::ParallelFor(*ext_src, [=] AMREX_GPU_DEVICE (int box_no, int i, int j, int k) noexcept {
@@ -340,12 +345,32 @@ void ProblemSpecificFunctions::modify_ext_sources(
 
           amrex::Real E_over_N = 1e21*E_field_mid/gas_density; // Field calculated by previous HARPS iteration [Td]
 
-          // Interpolate from LoKI-B table for N2 and O2 at 1013 mbar
-          PlasmaProperties elec_props = lut.eval((2*n_O2_mid + n_O_mid)/(2*n_O2_mid + n_O_mid + 2*n_N2_mid + n_N_mid), E_over_N, Tg_mid);
+          // Interpolate from LoKI-B table for N2 and O2 at the given pressure
+          amrex::Real te_ev = 0.0, mobi_re = 0.0, mobi_im = 0.0;
+          const amrex::Real denom = 2.0 * n_O2_mid + n_O_mid + 2.0 * n_N2_mid + n_N_mid;
+          const amrex::Real x_o = (denom > 0.0) ? ((2.0 * n_O2_mid + n_O_mid) / denom) : 0.0;
 
-          amrex::Real Te_mid = elec_props.te*11604.52;
-          mu_re_arr[box_no](i, j, k) = elec_props.mobi_real;
-          mu_im_arr[box_no](i, j, k) = elec_props.mobi_imag;
+          if (prob_parm_d->P_mean > 99000.0 && prob_parm_d->P_mean < 103000.0) {
+            const auto p = lut_1atm_tbl.eval(x_o, E_over_N, Tg_mid);
+            te_ev = p.te;
+            mobi_re = p.mobi_real;
+            mobi_im = p.mobi_imag;
+          } else if (prob_parm_d->P_mean > 59000.0 && prob_parm_d->P_mean < 61000.0) {
+            const auto p = lut_600mbar_tbl.eval(x_o, E_over_N, Tg_mid);
+            te_ev = p.te;
+            mobi_re = p.mobi_real;
+            mobi_im = p.mobi_imag;
+          } else if (prob_parm_d->P_mean > 199000.0 && prob_parm_d->P_mean < 201000.0) {
+            const auto p = lut_2000mbar_tbl.eval(x_o, E_over_N, Tg_mid);
+            te_ev = p.te;
+            mobi_re = p.mobi_real;
+            mobi_im = p.mobi_imag;
+          } else {
+            amrex::Abort("Given lookup table not implemented. Try ~1013 mbar, 600 mbar, or 2000 mbar");
+          }
+          const amrex::Real Te_mid = static_cast<amrex::Real>(te_ev * 11604.52);
+          mu_re_arr[box_no](i, j, k) = static_cast<amrex::Real>(mobi_re);
+          mu_im_arr[box_no](i, j, k) = static_cast<amrex::Real>(mobi_im);
 
           // Saha equation
           n_e_O2 = sqrt(n_O2_mid*pow(2*3.14159*m_e*k_B*Te_mid/h_planck/h_planck,1.5)*exp(-E_ion_O2/(k_B*Te_mid)));

@@ -24,7 +24,7 @@ amr.max_grid_size   = 32            # max box size
 
 # -------------------------- Temporal --------------------------------
 
-#amr.restart   = chk_N2_600W_46000
+amr.restart   = outdir/chk_N2_10slm_600W_every5_30000
 
 amr.max_step  = 150000
 amr.stop_time = 0.2
@@ -103,7 +103,7 @@ prob.power_z_half_width = 0.025
 prob.flag_solve_EM      = 1         # Flag for calling Harps
 prob.harps_every        = 5
 prob.normalize_power    = 1
-prob.EM_t_start         = 0.14
+prob.EM_t_start         = 0.10
 prob.harps_verbose      = 2
 prob.flag_center_power  = 0         # Flag for centering power around conductivity centroid
 prob.flag_optimize_reflector    = 1 # Flag for optimizing reflector position
