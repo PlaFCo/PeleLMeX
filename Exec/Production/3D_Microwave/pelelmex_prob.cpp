@@ -627,7 +627,7 @@ void ProblemSpecificFunctions::modify_ext_sources(
 
           if((step_counter % prob_parm_d->plot_harps_int == 0) && (sdcIter == 0)){
             Te_arr[box_no](i, j, k) = Te_mid;
-            E_over_N_arr[box_no](i, j, k) = E_field_mid; //E_over_N;
+            E_over_N_arr[box_no](i, j, k) = E_over_N;
             ne_arr[box_no](i, j, k) = n_e_arr[box_no](i,j,k);
             E_field_plot_arr[box_no](i, j, k) = E_field_mid;
           }
