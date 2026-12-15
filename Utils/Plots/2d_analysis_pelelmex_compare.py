@@ -5,30 +5,30 @@ from mpl_toolkits.axes_grid1 import make_axes_locatable
 import yt
 
 # 1. Configuration
-base_dir = "../../Exec/Production/2DSwirlCase"
+base_dir = "../../Exec/Production/2DSwirlCase/outdir/"
 
-series1_config = {"base": "plt_no_sponge_", "start": 43000, "step": -1000}
-series2_config = {"base": "plt_sponge_", "start": 43000, "step": -1000}
+series1_config = {"base": "plt_N2_10slm_600W_every1_", "start": 16200, "step": -100}
+series2_config = {"base": "plt_N2_10slm_600W_every20_", "start": 16200, "step": -100}
 
-base_name = "No Sponge"
-other_name = "Sponge"
+base_name = "Every 1"
+other_name = "Every 20"
 
 # Set to 0 or 1 for single-file comparison)
-N_FILES = 10
+N_FILES = 20
 
 EPSILON = 1e-12
 slice_axis = "theta"
 
 plots_config = {
     "temp": {"log_scale": False},
-    "y_velocity": {"log_scale": False},
-    "x_velocity": {"log_scale": False},
-    "AngMom": {"log_scale": False},
+    #"y_velocity": {"log_scale": False},
+    #"x_velocity": {"log_scale": False},
+    #"AngMom": {"log_scale": False},
     "extsource_rhoh": {"log_scale": False},
     #"Y(O)": {"log_scale": False},
-    "Y(N)": {"log_scale": False},
+    #"Y(N)": {"log_scale": False},
     #"Y(NO)": {"log_scale": False},
-    "Y(N2)": {"log_scale": False},
+    #"Y(N2)": {"log_scale": False},
 }
 
 # 2. Global Styling Configuration

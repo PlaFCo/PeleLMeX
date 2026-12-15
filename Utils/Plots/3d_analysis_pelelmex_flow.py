@@ -8,7 +8,7 @@ z_min, z_max, n_z_points, r_tube = 0.05, 0.40, 100, 0.0135
 p_atm, p_std, t_std, m3s_to_slm = 101325.0, 101325.0, 273.15, 60000.0
 
 cfd_conditions = [
-    {"label": "10 slm", "prefix": "outdir/plt_3D_N2_10slm_power2D_", "base_step": 94500, "step_size": 500, "n_folders": 5},
+    {"label": "10 slm", "prefix": "outdir/plt_N2_reg_16inj_", "base_step": 00000, "step_size": 500, "n_folders": 1},
 ]
 
 

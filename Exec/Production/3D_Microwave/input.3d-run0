@@ -24,7 +24,7 @@ amr.max_grid_size_z = 32 32
 
 # -------------------------- Temporal --------------------------------
 
-#amr.restart         = outdir/chk_N2_reg_24000
+amr.restart         = outdir/chk_N2_H3D_e50_07000
 amr.max_step        = 120000
 amr.dt_change_max   = 1.05
 amr.stop_time       = 1.00
@@ -41,7 +41,7 @@ peleLM.base_output_prefix = outdir/
 amr.plot_file           = "plt_N2_H3D_e50_"
 amr.plot_int            = 100
 amr.check_file          = "chk_N2_H3D_e50_"
-amr.check_int           = 100
+amr.check_int           = 1000
 prob.plot_harps_file    = "outdir/plt_harps_N2_H3D_e50_"
 prob.plot_harps_int     = 100
 
@@ -76,7 +76,7 @@ prob.solve_harps_3D     = 1
 prob.rotated_waveguide  = 0
 prob.normalize_power    = 1
 prob.EM_t_start         = 0.15
-prob.harps_verbose      = 1
+prob.harps_verbose      = 2
 prob.flag_optimize_reflector    = 1         # Flag for optimizing reflector position
 
 # -------------------------- Embedded BC -------------------------------

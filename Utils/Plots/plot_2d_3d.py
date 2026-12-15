@@ -6,10 +6,10 @@ import yt
 
 dir_3d = "../../Exec/Production/3D_Microwave/outdir/"
 dir_2d = "../../Exec/Production/2DSwirlCase/outdir/"
-x_probe, y_probe = 0.0, 0.0
-x_center, y_center, r_min, r_max, n_r_points, r_power, dz_half = 0.0, 0.0, 0.0, 0.0135, 20, 1.4, 1e-3
-z_min, z_max, n_z_points, dx_half, dy_half = 0.05, 0.40, 256, 5e-4, 5e-4
-z_flip_offset = 0.420 
+r_probe, dr_half = 0.0128, 5e-4
+x_center, y_center, r_min, r_max, n_r_points, r_power, dz_half = 0.0, 0.0, 0.0, 0.013, 20, 1.4, 1e-3
+z_min, z_max, n_z_points = 0.04, 0.42, 256
+z_flip_offset = 0.420
 slice_pairs = [
     (0.023, 0.397, r"$z_{\mathrm{in}} - 4\ \mathrm{cm}$"),
     (0.063, 0.357, r"$z_{\mathrm{in}}$"),
@@ -17,29 +17,22 @@ slice_pairs = [
     (0.133, 0.287, r"$z_{\mathrm{in}} + 7\ \mathrm{cm}$"),
     (0.203, 0.217, r"$z_{\mathrm{in}} + 14\ \mathrm{cm}$"),
 ]
-conditions = [#{"label": "20 slm",
-                    #"prefix_3d": "plt_3D_N2_10slm_power2D_", "base_step_3d": 94500, "step_size_3d": 500, "n_3d": 15,
-                    #"prefix_2d": "plt_N2_20slm_600W_noharps_", "base_step_2d": 130500, "step_size_2d": 500, "n_2d": 15},
-              {"label": "10 slm",
-                    "prefix_3d": "plt_3D_N2_10slm_c_power2D_", "base_step_3d": 15000, "step_size_3d": 500, "n_3d": 1,
-                    "prefix_2d": "plt_N2_10slm_600W_noharps_", "base_step_2d": 131500, "step_size_2d": 500, "n_2d": 15},
+conditions = [
+    {"label": "20 slm",
+        "prefix_3d": "outdir/plt_3D_N2_10slm_power2D_", "base_step_3d": 94500, "step_size_3d": 500, "n_3d": 10,
+        "prefix_2d": "plt_N2_10slm_600W_20slm_AMREX_w300_v2_", "base_step_2d": 16500, "step_size_2d": 500, "n_2d": 5},
+    {"label": "10 slm",
+        "prefix_3d": "outdir/plt_3D_N2_10slm_c_power2D_", "base_step_3d": 15000, "step_size_3d": 500, "n_3d": 10,
+        "prefix_2d": "plt_N2_10slm_600W_reg_AMREX_w300_v2_", "base_step_2d": 19000, "step_size_2d": 500, "n_2d": 5},
 ]
 plots_config = {
-    "extsource_rhoh": {"log_scale": False},
-    "x_velocity": {"log_scale": False},
-    "y_velocity": {"log_scale": False},
-    "z_velocity": {"log_scale": False},
-    "radial_velocity": {"log_scale": False},
-    "azimuthal_velocity": {"log_scale": False},
-    "temp": {"log_scale": False},
+    "extsource_rhoh": {"log_scale": False}, "x_velocity": {"log_scale": False}, "y_velocity": {"log_scale": False},
+    "z_velocity": {"log_scale": False}, "radial_velocity": {"log_scale": False}, "azimuthal_velocity": {"log_scale": False},
+    "temp": {"log_scale": False}, "avg_pressure": {"log_scale": False},
 }
 ylabel_labels = {
-    "temp": r"$T_g\ [\mathrm{K}]$",
-    "azimuthal_velocity": r"$u_\theta\ [\mathrm{m/s}]$",
-    "y_velocity": r"$u_z\ [\mathrm{m/s}]$",
-    "x_velocity": r"$u_r\ [\mathrm{m/s}]$",
-    "radial_velocity": r"$u_r\ [\mathrm{m/s}]$",
-    "z_velocity": r"$u_z\ [\mathrm{m/s}]$",
+    "temp": r"$T_g\ [\mathrm{K}]$", "azimuthal_velocity": r"$u_\theta\ [\mathrm{m/s}]$", "y_velocity": r"$u_z\ [\mathrm{m/s}]$",
+    "x_velocity": r"$u_r\ [\mathrm{m/s}]$", "radial_velocity": r"$u_r\ [\mathrm{m/s}]$", "z_velocity": r"$u_z\ [\mathrm{m/s}]$",
     "extsource_rhoh": r"$p_\mathrm{abs}\ [\mathrm{W/m^3}]$",
 }
 
@@ -97,28 +90,27 @@ def get_2d_values(data_obj, ds, quantity, mask=None):
     if chosen == "AngMom":
         r_arr = np.maximum(np.abs(data_obj[("index", get_2d_axes(ds)[0])].to_value("m")), 1e-12)
         arr = 1e-4 * data_obj[resolve_field(ds, "AngMom")].v / (data_obj[resolve_field(ds, "density")].v * r_arr)
-    elif chosen is not None:
-        arr = data_obj[resolve_field(ds, chosen)].v
-    else:
-        return np.array([], dtype=float)
+    elif chosen is not None: arr = data_obj[resolve_field(ds, chosen)].v
+    else: return np.array([], dtype=float)
     return arr[mask] if mask is not None else arr
 
-def get_3d_values(slab, quantity, xc, yc):
+def get_3d_values(slab, quantity, xc, yc, mask=None):
     if quantity in ("radial_velocity", "azimuthal_velocity"):
         dx, dy = slab[("index", "x")].to_value("m") - xc, slab[("index", "y")].to_value("m") - yc
         r = np.hypot(dx, dy)
         ux, uy = slab[resolve_field(slab.ds, "x_velocity")].v, slab[resolve_field(slab.ds, "y_velocity")].v
         cos_t, sin_t = np.divide(dx, r, out=np.zeros_like(dx), where=r > 0), np.divide(dy, r, out=np.zeros_like(dy), where=r > 0)
-        return ux * cos_t + uy * sin_t if quantity == "radial_velocity" else ux * sin_t - uy * cos_t
-    vals = slab[resolve_field(slab.ds, quantity)].v
-    # Negate 3D z_velocity because the 3D z axis is flipped relative to 2D
-    return -vals if quantity in ("z_velocity", "y_velocity") else vals
+        vals = ux * cos_t + uy * sin_t if quantity == "radial_velocity" else ux * sin_t - uy * cos_t
+    else:
+        vals = slab[resolve_field(slab.ds, quantity)].v
+        if quantity in ("z_velocity", "y_velocity"): vals = -vals # 3D z axis is flipped relative to 2D
+    return vals[mask] if mask is not None else vals
 
 def extract_3d_radial_slice(ds, quantity, z_c, edges):
     slab = ds.box([x_center - r_max, y_center - r_max, z_c - dz_half], [x_center + r_max, y_center + r_max, z_c + dz_half])
     r = np.hypot(slab[("index", "x")].to_value("m") - x_center, slab[("index", "y")].to_value("m") - y_center)
     vals, weights = get_3d_values(slab, quantity, x_center, y_center), slab[("index", "cell_volume")].v
-    w_sum, _ = np.histogram(r, bins=edges, weights=weights)
+    w_sum, _ = np.histogram(r, bins=edges, weights=weights) # zero counts stay NaN below
     vw_sum, _ = np.histogram(r, bins=edges, weights=vals * weights)
     return 0.5 * (edges[:-1] + edges[1:]), np.divide(vw_sum, w_sum, out=np.full_like(vw_sum, np.nan, dtype=float), where=w_sum > 0)
 
@@ -134,19 +126,22 @@ def extract_2d_radial_slice(ds, quantity, z_2d, edges):
     return 0.5 * (edges[:-1] + edges[1:]), np.divide(vw_sum, w_sum, out=np.full_like(vw_sum, np.nan, dtype=float), where=w_sum > 0)
 
 def extract_3d_axial_profile(ds, quantity, z_edges):
-    slab = ds.box([x_probe - dx_half, y_probe - dy_half, z_min], [x_probe + dx_half, y_probe + dy_half, z_max])
-    z_mapped = z_flip_offset - slab[("index", "z")].to_value("m")
-    vals, weights = get_3d_values(slab, quantity, x_probe, y_probe), slab[("index", "cell_volume")].v
+    r_span = r_probe + dr_half
+    slab = ds.box([x_center - r_span, y_center - r_span, z_min], [x_center + r_span, y_center + r_span, z_max])
+    r_arr = np.hypot(slab[("index", "x")].to_value("m") - x_center, slab[("index", "y")].to_value("m") - y_center)
+    dr_eff = max(dr_half, float(np.median(slab[("index", "dx")].to_value("m"))) * 0.5)
+    mask = np.abs(r_arr - r_probe) <= dr_eff
+    z_mapped = z_flip_offset - slab[("index", "z")].to_value("m")[mask]
+    vals, weights = get_3d_values(slab, quantity, x_center, y_center, mask), slab[("index", "cell_volume")].v[mask]
     w_sum, _ = np.histogram(z_mapped, bins=z_edges, weights=weights)
     vw_sum, _ = np.histogram(z_mapped, bins=z_edges, weights=vals * weights)
     return 0.5 * (z_edges[:-1] + z_edges[1:]), np.divide(vw_sum, w_sum, out=np.full_like(vw_sum, np.nan, dtype=float), where=w_sum > 0)
 
 def extract_2d_axial_profile(ds, quantity, z_edges):
     r_axis, z_axis = get_2d_axes(ds)
-    r_probe = np.hypot(x_probe, y_probe)
     ad = ds.all_data()
     r_arr, z_arr = np.abs(ad[("index", r_axis)].to_value("m")), ad[("index", z_axis)].to_value("m")
-    r_eff = max(dx_half, dy_half, float(np.median(ad[("index", f"d{r_axis}")].to_value("m"))) * 0.5)
+    r_eff = max(dr_half, float(np.median(ad[("index", f"d{r_axis}")].to_value("m"))) * 0.5)
     mask = np.abs(r_arr - r_probe) <= r_eff
     vals, weights = get_2d_values(ad, ds, quantity, mask), ad[("index", "cell_volume")].v[mask]
     w_sum, _ = np.histogram(z_arr[mask], bins=z_edges, weights=weights)

@@ -15,6 +15,6 @@ export LD_LIBRARY_PATH=$(spack location -i petsc)/lib:$(spack location -i hypre)
 # make -j4 USE_HYPRE=TRUE      HYPRE_DIR=$(spack location -i hypre)      USE_SUNDIALS=TRUE      SUNDIALS_DIR=/home/P70094444/PeleLMeX/Submodules/PelePhysics/ThirdParty/INSTALL/gnu      AMREX_SUNDIALS_HOME=/home/P70094444/PeleLMeX/Submodules/PelePhysics/ThirdParty/INSTALL/gnu
 
 # Run the code
-mpirun -np 64 ./PeleLMeX3d.gnu.MPI.ex \
-                input.3d-run0
+mpirun -np 64 \
+    ./PeleLMeX3d.gnu.MPI.ex input.3d-run0
 

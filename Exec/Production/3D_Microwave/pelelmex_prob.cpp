@@ -259,8 +259,8 @@ void ProblemSpecificFunctions::modify_ext_sources(
   int stabilizing_runs = 10;  // Number of initial runs to stabilize the solution before using HARPS
   static int step_counter = 0;
   static int harps_counter = 0;
-  bool solve_harps_3D = 1;
-  bool rotated_waveguide = 1;
+  bool solve_harps_3D = prob_parm_d->solve_harps_3D;
+  bool rotated_waveguide = prob_parm_d->rotated_waveguide;
 
   if (sdcIter == 0) step_counter++;
 

@@ -40,8 +40,10 @@ amr.cfl             = 0.40
 peleLM.base_output_prefix = outdir/
 amr.plot_file           = "plt_N2_reg_"
 amr.plot_int            = 500
+#amr.plot_per           = 0.005             # Period (time in s) for writing plot file 
 amr.check_file          = "chk_N2_reg_"
 amr.check_int           = 500
+#amr.check_per          = 0.005  
 prob.plot_harps_file    = "outdir/plt_harps_N2_reg_"
 prob.plot_harps_int     = 500
 
@@ -68,14 +70,14 @@ prob.z_center_waveguide = 0.2735
 prob.power_radiusx  = 0.008
 prob.power_radiusy  = 0.008
 prob.power_radiusz  = 0.025
-prob.power_time     = 0.08
+prob.power_time     = 0.20
 
-prob.flag_solve_EM      = 1                 # Flag for calling Harps
-prob.harps_every        = 10
-prob.solve_harps_3D     = 0
+prob.flag_solve_EM      = 0                 # Flag for calling Harps
+prob.harps_every        = 50
+prob.solve_harps_3D     = 1
 prob.rotated_waveguide  = 0
 prob.normalize_power    = 1
-prob.EM_t_start         = 0.5
+prob.EM_t_start         = 0.15
 prob.harps_verbose      = 1
 prob.flag_optimize_reflector    = 1         # Flag for optimizing reflector position
 

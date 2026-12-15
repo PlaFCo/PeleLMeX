@@ -3,12 +3,12 @@ import yt
 import numpy as np
 
 data_dir     = "../../Exec/Production/2DSwirlCase"
-cfd_prefix   = "outdir/plt_N2_10slm_600W_every5_"
+cfd_prefix   = "outdir/plt_N2_10slm_600W_20slm_AMREX_w300_v2_"
 harps_prefix = "outdir/plt_harps_N2_10slm_600W_nouse"
 
-start_step  = 16200     # last 
-step_stride = 100     # go backwards in steps of this size
-n_datasets  = 10
+start_step  = 16000     # last 
+step_stride = 500     # go backwards in steps of this size
+n_datasets  = 3
 
 steps = [start_step - i * step_stride for i in range(n_datasets)]
 
@@ -16,8 +16,8 @@ steps = [start_step - i * step_stride for i in range(n_datasets)]
 cfd_plots_config = {
     "temp": {"log_scale": False, "fix_scale": False},
     "y_velocity": {"log_scale": False, "fix_scale": True},
-    #"x_velocity": {"log_scale": False, "fix_scale": True},
-    #"AngMom": {"log_scale": True, "fix_scale": False},
+    "x_velocity": {"log_scale": False, "fix_scale": True},
+    "AngMom": {"log_scale": True, "fix_scale": False},
     "extsource_rhoh_W_cm3": {"log_scale": False, "fix_scale": False},
     #"Y(O)": {"log_scale": False, "fix_scale": False},
     "Y(N)": {"log_scale": False, "fix_scale": False},
@@ -25,8 +25,10 @@ cfd_plots_config = {
     #"Y(NO2)": {"log_scale": False, "fix_scale": False},
     #"Y(N2)": {"log_scale": False, "fix_scale": False},
     #"Y(O2)": {"log_scale": False, "fix_scale": False},
-    #"density": {"log_scale": False, "fix_scale": False},
-    #"RhoRT": {"log_scale": False, "fix_scale": False},
+    "density": {"log_scale": False, "fix_scale": False},
+    "RhoRT": {"log_scale": False, "fix_scale": False},
+    "avg_pressure": {"log_scale": False, "fix_scale": False},
+    "RhoRT": {"log_scale": False, "fix_scale": False},
     "ang_velocity": {"log_scale": False, "fix_scale": False},
 }
 
